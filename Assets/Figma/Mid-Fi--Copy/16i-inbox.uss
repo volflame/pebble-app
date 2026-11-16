@@ -1,0 +1,37 @@
+.p14i-inbox {
+    display: flex;
+    width: 402px;
+    height: 874px;
+    padding: 18px 28px 36px;
+    flex-direction: column;
+    align-items: flex-start;
+    overflow: hidden;
+    background-color: #DDF3FC;
+}
+
+.s02-slate-connected {
+    display: flex;
+    width: 1194px;
+    height: 834px;
+    flex-direction: column;
+    align-items: flex-start;
+    overflow: hidden;
+    background-color: #76B8E1;
+}
+
+._16i-inbox {
+    width: 2000px;
+    height: 1100px;
+    flex-shrink: 0;
+}
+
+.unity-ui-document__root > ._16i-inbox {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    right: 0px;
+    bottom: 0px;
+    width: auto;
+    height: auto;
+}
+

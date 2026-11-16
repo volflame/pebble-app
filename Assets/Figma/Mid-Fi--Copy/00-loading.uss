@@ -1,0 +1,23 @@
+.p00-welcome {
+    width: 402px;
+    height: 874px;
+    overflow: hidden;
+    background-color: #58B2DC;
+}
+
+._00-loading {
+    width: 2000px;
+    height: 1100px;
+    flex-shrink: 0;
+}
+
+.unity-ui-document__root > ._00-loading {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    right: 0px;
+    bottom: 0px;
+    width: auto;
+    height: auto;
+}
+

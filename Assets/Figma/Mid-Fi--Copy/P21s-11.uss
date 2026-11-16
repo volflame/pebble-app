@@ -1,0 +1,117 @@
+.p21s-11 {
+    display: flex;
+    width: 402px;
+    height: 874px;
+    padding: 18px 28px 36px;
+    flex-direction: column;
+    align-items: flex-start;
+    overflow: hidden;
+    background-color: #0088CE;
+}
+
+.p21s-11__e.p21s-11__e.p21s-11__e.p21s-11__e.p21s-11__e.p21s-11__e.p21s-11__e {
+    position: absolute;
+    left: 0px;
+    right: 0px;
+    top: 0px;
+    bottom: 0px;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-78c8d49961162b3b638fae071fa2492e-5060.svg?fileID=7388822144124034973&guid=63b0e71e0041348868919c79da2d8cc7&type=3#img-78c8d49961162b3b638fae071fa2492e-5060");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.p21s-11__e-2.p21s-11__e-2.p21s-11__e-2.p21s-11__e-2.p21s-11__e-2.p21s-11__e-2.p21s-11__e-2 {
+    height: 120px;
+    position: absolute;
+    left: 0px;
+    right: 0px;
+    top: 0px;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-00740503619e27a1234ab1ba196f2ba0-378.svg?fileID=7388822144124034973&guid=9185eedb4a6cf4ada8345d22765be1c3&type=3#img-00740503619e27a1234ab1ba196f2ba0-378");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.p21s-11__e-3.p21s-11__e-3.p21s-11__e-3.p21s-11__e-3.p21s-11__e-3.p21s-11__e-3.p21s-11__e-3 {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-shrink: 0;
+    align-self: stretch;
+    overflow: hidden;
+    flex-direction: row;
+}
+
+.p21s-11__e-4.p21s-11__e-4.p21s-11__e-4.p21s-11__e-4.p21s-11__e-4.p21s-11__e-4.p21s-11__e-4 {
+    flex-shrink: 0;
+    color: #FFF;
+    font-size: 15px;
+    white-space: nowrap;
+}
+
+.p21s-11__e-5.p21s-11__e-5.p21s-11__e-5.p21s-11__e-5.p21s-11__e-5.p21s-11__e-5.p21s-11__e-5 {
+    flex-shrink: 0;
+    color: #FFF;
+    font-size: 15px;
+    white-space: nowrap;
+}
+
+.p21s-11__e-6.p21s-11__e-6.p21s-11__e-6.p21s-11__e-6.p21s-11__e-6.p21s-11__e-6.p21s-11__e-6 {
+    width: 22px;
+    height: 13px;
+    position: absolute;
+    left: 295px;
+    top: 472px;
+    overflow: hidden;
+    opacity: 0;
+}
+
+.p21s-11__e-7.p21s-11__e-7.p21s-11__e-7.p21s-11__e-7.p21s-11__e-7.p21s-11__e-7.p21s-11__e-7 {
+    position: absolute;
+    left: 10.507%;
+    right: 8.334%;
+    top: 6.37%;
+    bottom: 0.636%;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&guid=7f1d01d289837437995bd31c89d0d8c6&type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.p21s-11__e-8.p21s-11__e-8.p21s-11__e-8.p21s-11__e-8.p21s-11__e-8.p21s-11__e-8.p21s-11__e-8 {
+    position: absolute;
+    left: 60.145%;
+    right: 10.507%;
+    top: 10.829%;
+    bottom: 21.018%;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&guid=7f1d01d289837437995bd31c89d0d8c6&type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.p21s-11__e-9.p21s-11__e-9.p21s-11__e-9.p21s-11__e-9.p21s-11__e-9.p21s-11__e-9.p21s-11__e-9 {
+    position: absolute;
+    left: 10.507%;
+    right: 8.334%;
+    top: 6.37%;
+    bottom: 0.636%;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&guid=7f1d01d289837437995bd31c89d0d8c6&type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.p21s-11__e-10.p21s-11__e-10.p21s-11__e-10.p21s-11__e-10.p21s-11__e-10.p21s-11__e-10.p21s-11__e-10 {
+    display: flex;
+    padding: 10px 18px;
+    align-items: flex-start;
+    position: absolute;
+    left: 50%;
+    margin-left: -119px;
+    top: 560px;
+    border-radius: 20px;
+    overflow: hidden;
+    opacity: 0;
+    background-color: rgba(255, 255, 255, 0.90);
+    flex-direction: row;
+}
+
+.p21s-11__e-11.p21s-11__e-11.p21s-11__e-11.p21s-11__e-11.p21s-11__e-11.p21s-11__e-11.p21s-11__e-11 {
+    flex-shrink: 0;
+    color: #000;
+    font-size: 20px;
+    white-space: nowrap;
+}
+

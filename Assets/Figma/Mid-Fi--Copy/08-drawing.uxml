@@ -1,0 +1,55 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="08-drawing.uss" />
+    <Template name="P07-drawing" src="P07-drawing.uxml" />
+    <ui:VisualElement class="_08-drawing" style="overflow: hidden; background-color: #FFF;">
+        <ui:Instance template="P07-drawing" style="position: absolute; left: 130px; top: 113px;">
+            <AttributeOverrides element-name="text-0" text="3:00" />
+            <AttributeOverrides element-name="text-1" text="●●●" />
+            <AttributeOverrides element-name="text-2" text="drawing…" />
+            <AttributeOverrides element-name="text-3" text="look at your slate — the prompt is there." />
+            <AttributeOverrides element-name="text-4" text="2:41" />
+            <AttributeOverrides element-name="text-5" text="4:41" />
+            <AttributeOverrides element-name="text-6" text="9:41" />
+            <AttributeOverrides element-name="text-7" text="draw a muscular butterfly" />
+            <AttributeOverrides element-name="text-8" text="draw a muscular butterfly" />
+            <AttributeOverrides element-name="text-9" text="draw a muscular butterfly" />
+            <AttributeOverrides element-name="text-10" text="draw a muscular butterfly" />
+            <AttributeOverrides element-name="text-11" text="done early" />
+            <AttributeOverrides element-name="text-12" text="+ 2 min" />
+        </ui:Instance>
+        <ui:VisualElement class="s04-slate-drawing" style="position: absolute; left: 680px; top: 133px;">
+            <ui:VisualElement style="display: flex; height: 110px; padding: 0px 48px; justify-content: space-between; align-items: center; flex-shrink: 0; align-self: stretch; background-color: #76B8E1; flex-direction: row;">
+                <ui:VisualElement style="display: flex; align-items: flex-start; flex-shrink: 0; overflow: hidden; flex-direction: row;">
+                    <ui:Label text="draw a muscular butterfly" class="unity-label" style="flex-shrink: 0; color: #FFF; font-size: 40px; white-space: nowrap;" />
+                    <ui:Label text="draw a muscular butterfly" class="unity-label" style="display: none; flex-shrink: 0; color: #FFF; font-size: 40px; white-space: nowrap;" />
+                    <ui:Label text="draw a muscular butterfly" class="unity-label" style="display: none; flex-shrink: 0; color: #FFF; font-size: 40px; white-space: nowrap;" />
+                    <ui:Label text="draw a muscular butterfly" class="unity-label" style="display: none; flex-shrink: 0; color: #FFF; font-size: 40px; white-space: nowrap;" />
+                </ui:VisualElement>
+                <ui:VisualElement style="display: flex; align-items: center; flex-shrink: 0; overflow: hidden; flex-direction: row;">
+                    <ui:Label text="2:41" class="unity-label" style="flex-shrink: 0; color: #FFF; font-size: 56px; white-space: nowrap;" />
+                    <ui:Label text="4:41" class="unity-label" style="display: none; flex-shrink: 0; color: #FFF; font-size: 56px; white-space: nowrap;" />
+                    <ui:Label text="9:41" class="unity-label" style="display: none; flex-shrink: 0; color: #FFF; font-size: 56px; white-space: nowrap;" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement style="flex-grow: 1; flex-shrink: 0; flex-basis: 0px; align-self: stretch; overflow: hidden; background-color: #FFF;">
+                <ui:VisualElement style="width: 391px; height: 380px; -unity-background-image-tint-color: #2B2A28; position: absolute; left: 402px; top: 160px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-71ac45cdfbe4aed068509e541cf5120b-9245.svg?fileID=7388822144124034973&amp;guid=1829365e777c54ebb98efdd69ae06074&amp;type=3#img-71ac45cdfbe4aed068509e541cf5120b-9245&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                <ui:VisualElement style="display: flex; width: 220px; height: 150px; justify-content: center; align-items: center; border-radius: 46px; flex-direction: row; position: absolute; left: 926px; top: 534px;">
+                    <ui:VisualElement style="position: absolute; left: 0px; right: 0px; top: 0px; bottom: 0px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-4fc1ead0ba17bb72d7069c0983bedf5f-1933.svg?fileID=7388822144124034973&amp;guid=ace03d83e21f541e6a0bffa788951159&amp;type=3#img-4fc1ead0ba17bb72d7069c0983bedf5f-1933&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:Label text="done!" class="unity-label" style="position: absolute; left: 50%; margin-left: -53px; top: 50%; margin-top: -17px; color: #2B2A28; font-size: 38px; -unity-text-align: middle-center; white-space: nowrap;" />
+                </ui:VisualElement>
+                <ui:VisualElement style="display: flex; align-items: flex-start; flex-direction: row; position: absolute; left: 48px; top: 28px;">
+                    <ui:VisualElement style="display: flex; width: 64px; height: 64px; justify-content: center; align-items: center; flex-shrink: 0; border-radius: 32px; border-width: 4px; border-color: #FFF; background-color: #2B2A28; flex-direction: row;" />
+                    <ui:VisualElement style="display: flex; width: 64px; height: 64px; justify-content: center; align-items: center; flex-shrink: 0; border-radius: 32px; border-width: 3px; border-color: #CCC; background-color: #FFF; flex-direction: row;" />
+                    <ui:VisualElement style="display: flex; width: 64px; height: 64px; align-items: flex-start; flex-shrink: 0; border-radius: 32px; background-color: #76B8E1; flex-direction: row;" />
+                    <ui:VisualElement style="display: flex; width: 64px; height: 64px; align-items: flex-start; flex-shrink: 0; border-radius: 32px; background-color: #FF8D73; flex-direction: row;" />
+                    <ui:VisualElement style="display: flex; width: 64px; height: 64px; align-items: flex-start; flex-shrink: 0; border-radius: 32px; background-color: #C0D53A; flex-direction: row;" />
+                    <ui:VisualElement style="display: flex; width: 64px; height: 64px; align-items: flex-start; flex-shrink: 0; border-radius: 32px; background-color: #FFF0A6; flex-direction: row;" />
+                </ui:VisualElement>
+                <ui:VisualElement style="display: flex; width: 96px; height: 96px; flex-direction: column; justify-content: center; align-items: center; border-radius: 48px; border-width: 3px; border-color: #2B2A28; background-color: #FFF; position: absolute; left: 48px; top: 588px;">
+                    <ui:VisualElement style="width: 36px; height: 36px; flex-shrink: 0; -unity-background-image-tint-color: #2B2A28; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-3a3baa0b550a73e4867c1f121a6dd299-448.svg?fileID=7388822144124034973&amp;guid=b663a4cd0d4dd45bfb448f5d54f3d3df&amp;type=3#img-3a3baa0b550a73e4867c1f121a6dd299-448&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:Label text="undo" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 18px; white-space: nowrap;" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

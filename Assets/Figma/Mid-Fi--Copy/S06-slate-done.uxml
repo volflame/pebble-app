@@ -1,0 +1,9 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="S06-slate-done.uss" />
+    <ui:VisualElement class="s06-slate-done">
+        <ui:VisualElement class="s06-slate-done__e">
+            <ui:Label name="text-0" text="you're done!" class="unity-label s06-slate-done__e-2" />
+            <ui:Label name="text-1" text="sent to your phone. decide there whether to keep it." class="unity-label s06-slate-done__e-3" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,31 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="P09-keep-or-toss.uss" />
+    <ui:VisualElement class="p09-keep-or-toss">
+        <ui:VisualElement class="p09-keep-or-toss__e" />
+        <ui:VisualElement class="p09-keep-or-toss__e-2">
+            <ui:Label name="text-0" text="3:00" class="unity-label p09-keep-or-toss__e-3" />
+            <ui:Label name="text-1" text="●●●" class="unity-label p09-keep-or-toss__e-4" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p09-keep-or-toss__e-5" />
+        <ui:Label name="text-2" text="looks great!" class="unity-label p09-keep-or-toss__e-6" />
+        <ui:VisualElement class="p09-keep-or-toss__e-7" />
+        <ui:VisualElement class="p09-keep-or-toss__e-8" />
+        <ui:VisualElement class="p09-keep-or-toss__e-9" />
+        <ui:VisualElement class="p09-keep-or-toss__e-10">
+            <ui:Label name="text-3" text="draw a muscular butterfly · 3:00" class="unity-label p09-keep-or-toss__e-11" />
+            <ui:Label name="text-4" text="draw a muscular butterfly · 5:00" class="unity-label p09-keep-or-toss__e-12" />
+            <ui:Label name="text-5" text="draw a muscular butterfly · 10:00" class="unity-label p09-keep-or-toss__e-13" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p09-keep-or-toss__e-14" />
+        <ui:Label name="text-6" text="would you like to…" class="unity-label p09-keep-or-toss__e-15" />
+        <ui:VisualElement class="p09-keep-or-toss__e-16" />
+        <ui:VisualElement class="p09-keep-or-toss__e-17">
+            <ui:VisualElement class="p09-keep-or-toss__e-18">
+                <ui:Label name="text-7" text="keep" class="unity-label p09-keep-or-toss__e-19" />
+            </ui:VisualElement>
+            <ui:VisualElement class="p09-keep-or-toss__e-20">
+                <ui:Label name="text-8" text="toss" class="unity-label p09-keep-or-toss__e-21" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,245 @@
+.p07-drawing {
+    display: flex;
+    width: 402px;
+    height: 874px;
+    padding: 18px 28px 36px;
+    flex-direction: column;
+    align-items: flex-start;
+    overflow: hidden;
+    background-color: #DDF3FC;
+}
+
+.p07-drawing__e.p07-drawing__e.p07-drawing__e.p07-drawing__e.p07-drawing__e.p07-drawing__e.p07-drawing__e {
+    height: 170px;
+    position: absolute;
+    left: 0px;
+    right: 0px;
+    top: 0px;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-d9c5f6c7ec0e9fd2909478300205abb7-422.svg?fileID=7388822144124034973&guid=c3206000af4b44e23b7d697ab4a53fbd&type=3#img-d9c5f6c7ec0e9fd2909478300205abb7-422");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.p07-drawing__e-2.p07-drawing__e-2.p07-drawing__e-2.p07-drawing__e-2.p07-drawing__e-2.p07-drawing__e-2.p07-drawing__e-2 {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-shrink: 0;
+    align-self: stretch;
+    flex-direction: row;
+}
+
+.p07-drawing__e-3.p07-drawing__e-3.p07-drawing__e-3.p07-drawing__e-3.p07-drawing__e-3.p07-drawing__e-3.p07-drawing__e-3 {
+    flex-shrink: 0;
+    color: #8A8784;
+    font-size: 15px;
+    white-space: nowrap;
+}
+
+.p07-drawing__e-4.p07-drawing__e-4.p07-drawing__e-4.p07-drawing__e-4.p07-drawing__e-4.p07-drawing__e-4.p07-drawing__e-4 {
+    flex-shrink: 0;
+    color: #8A8784;
+    font-size: 15px;
+    white-space: nowrap;
+}
+
+.p07-drawing__e-5.p07-drawing__e-5.p07-drawing__e-5.p07-drawing__e-5.p07-drawing__e-5.p07-drawing__e-5.p07-drawing__e-5 {
+    height: 24px;
+    flex-shrink: 0;
+    align-self: stretch;
+    overflow: hidden;
+}
+
+.p07-drawing__e-6.p07-drawing__e-6.p07-drawing__e-6.p07-drawing__e-6.p07-drawing__e-6.p07-drawing__e-6.p07-drawing__e-6 {
+    display: flex;
+    height: 44px;
+    align-items: center;
+    flex-shrink: 0;
+    align-self: stretch;
+    flex-direction: row;
+}
+
+.p07-drawing__e-7.p07-drawing__e-7.p07-drawing__e-7.p07-drawing__e-7.p07-drawing__e-7.p07-drawing__e-7.p07-drawing__e-7 {
+    flex-shrink: 0;
+    color: #2B2A28;
+    font-size: 26px;
+    white-space: nowrap;
+}
+
+.p07-drawing__e-8.p07-drawing__e-8.p07-drawing__e-8.p07-drawing__e-8.p07-drawing__e-8.p07-drawing__e-8.p07-drawing__e-8 {
+    height: 12px;
+    flex-shrink: 0;
+    align-self: stretch;
+    overflow: hidden;
+}
+
+.p07-drawing__e-9.p07-drawing__e-9.p07-drawing__e-9.p07-drawing__e-9.p07-drawing__e-9.p07-drawing__e-9.p07-drawing__e-9 {
+    flex-shrink: 0;
+    align-self: stretch;
+    color: #8A8784;
+    font-size: 17px;
+    white-space: normal;
+}
+
+.p07-drawing__e-10.p07-drawing__e-10.p07-drawing__e-10.p07-drawing__e-10.p07-drawing__e-10.p07-drawing__e-10.p07-drawing__e-10 {
+    flex-grow: 1;
+    flex-shrink: 0;
+    flex-basis: 0px;
+    align-self: stretch;
+    overflow: hidden;
+}
+
+.p07-drawing__e-11.p07-drawing__e-11.p07-drawing__e-11.p07-drawing__e-11.p07-drawing__e-11.p07-drawing__e-11.p07-drawing__e-11 {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    align-self: stretch;
+    overflow: hidden;
+    flex-direction: row;
+}
+
+.p07-drawing__e-12.p07-drawing__e-12.p07-drawing__e-12.p07-drawing__e-12.p07-drawing__e-12.p07-drawing__e-12.p07-drawing__e-12 {
+    flex-grow: 1;
+    flex-shrink: 0;
+    flex-basis: 0px;
+    align-self: stretch;
+    color: #2B2A28;
+    font-size: 96px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.p07-drawing__e-13.p07-drawing__e-13.p07-drawing__e-13.p07-drawing__e-13.p07-drawing__e-13.p07-drawing__e-13.p07-drawing__e-13 {
+    display: none;
+    width: 173px;
+    height: 96px;
+    flex-shrink: 0;
+    color: #2B2A28;
+    font-size: 96px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.p07-drawing__e-14.p07-drawing__e-14.p07-drawing__e-14.p07-drawing__e-14.p07-drawing__e-14.p07-drawing__e-14.p07-drawing__e-14 {
+    display: none;
+    width: 173px;
+    height: 96px;
+    flex-shrink: 0;
+    color: #2B2A28;
+    font-size: 96px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.p07-drawing__e-15.p07-drawing__e-15.p07-drawing__e-15.p07-drawing__e-15.p07-drawing__e-15.p07-drawing__e-15.p07-drawing__e-15 {
+    height: 10px;
+    flex-shrink: 0;
+    align-self: stretch;
+    overflow: hidden;
+}
+
+.p07-drawing__e-16.p07-drawing__e-16.p07-drawing__e-16.p07-drawing__e-16.p07-drawing__e-16.p07-drawing__e-16.p07-drawing__e-16 {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+    align-self: stretch;
+    overflow: hidden;
+}
+
+.p07-drawing__e-17.p07-drawing__e-17.p07-drawing__e-17.p07-drawing__e-17.p07-drawing__e-17.p07-drawing__e-17.p07-drawing__e-17 {
+    flex-shrink: 0;
+    align-self: stretch;
+    color: #8A8784;
+    font-size: 16px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.p07-drawing__e-18.p07-drawing__e-18.p07-drawing__e-18.p07-drawing__e-18.p07-drawing__e-18.p07-drawing__e-18.p07-drawing__e-18 {
+    display: none;
+    width: 346px;
+    flex-shrink: 0;
+    color: #8A8784;
+    font-size: 16px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.p07-drawing__e-19.p07-drawing__e-19.p07-drawing__e-19.p07-drawing__e-19.p07-drawing__e-19.p07-drawing__e-19.p07-drawing__e-19 {
+    display: none;
+    width: 346px;
+    flex-shrink: 0;
+    color: #8A8784;
+    font-size: 16px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.p07-drawing__e-20.p07-drawing__e-20.p07-drawing__e-20.p07-drawing__e-20.p07-drawing__e-20.p07-drawing__e-20.p07-drawing__e-20 {
+    display: none;
+    width: 346px;
+    flex-shrink: 0;
+    color: #8A8784;
+    font-size: 16px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.p07-drawing__e-21.p07-drawing__e-21.p07-drawing__e-21.p07-drawing__e-21.p07-drawing__e-21.p07-drawing__e-21.p07-drawing__e-21 {
+    flex-grow: 1;
+    flex-shrink: 0;
+    flex-basis: 0px;
+    align-self: stretch;
+    overflow: hidden;
+}
+
+.p07-drawing__e-22.p07-drawing__e-22.p07-drawing__e-22.p07-drawing__e-22.p07-drawing__e-22.p07-drawing__e-22.p07-drawing__e-22 {
+    display: flex;
+    align-items: flex-start;
+    flex-shrink: 0;
+    align-self: stretch;
+    flex-direction: row;
+}
+
+.p07-drawing__e-23.p07-drawing__e-23.p07-drawing__e-23.p07-drawing__e-23.p07-drawing__e-23.p07-drawing__e-23.p07-drawing__e-23 {
+    display: flex;
+    height: 60px;
+    padding: 0px 20px;
+    justify-content: center;
+    align-items: center;
+    flex-grow: 1;
+    flex-shrink: 0;
+    flex-basis: 0px;
+    border-radius: 30px;
+    background-color: #FFF;
+    flex-direction: row;
+}
+
+.p07-drawing__e-24.p07-drawing__e-24.p07-drawing__e-24.p07-drawing__e-24.p07-drawing__e-24.p07-drawing__e-24.p07-drawing__e-24 {
+    flex-shrink: 0;
+    color: #2B2A28;
+    font-size: 22px;
+    white-space: nowrap;
+}
+
+.p07-drawing__e-25.p07-drawing__e-25.p07-drawing__e-25.p07-drawing__e-25.p07-drawing__e-25.p07-drawing__e-25.p07-drawing__e-25 {
+    display: flex;
+    height: 60px;
+    padding: 0px 20px;
+    justify-content: center;
+    align-items: center;
+    flex-grow: 1;
+    flex-shrink: 0;
+    flex-basis: 0px;
+    border-radius: 30px;
+    background-color: #FFD7CE;
+    flex-direction: row;
+}
+
+.p07-drawing__e-26.p07-drawing__e-26.p07-drawing__e-26.p07-drawing__e-26.p07-drawing__e-26.p07-drawing__e-26.p07-drawing__e-26 {
+    flex-shrink: 0;
+    color: #2B2A28;
+    font-size: 22px;
+    white-space: nowrap;
+}
+

@@ -1,0 +1,4 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="pebble-1.uss" />
+    <ui:VisualElement style="width: 1478px; height: 1109px; border-width: 1px; border-color: #FFF0A6; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-01qtp010fnhafc0x8reab0yj2g2a-17250.png?fileID=2800000&amp;guid=2d98b6e7cb3e54136b559d95c34f9ef4&amp;type=3#img-01qtp010fnhafc0x8reab0yj2g2a-17250&quot;); -unity-background-scale-mode: scale-and-crop; flex-shrink: 0;" />
+</ui:UXML>

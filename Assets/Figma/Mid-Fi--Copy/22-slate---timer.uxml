@@ -1,0 +1,96 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="22-slate---timer.uss" />
+    <Template name="S01-slate-not-connected" src="S01-slate-not-connected.uxml" />
+    <ui:VisualElement class="_22-slate-timer" style="overflow: hidden; background-color: #FFF;">
+        <ui:VisualElement class="p17-slate-timer" style="position: absolute; left: 130px; top: 113px;">
+            <ui:VisualElement style="height: 170px; position: absolute; left: 0px; right: 0px; top: 0px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-d9c5f6c7ec0e9fd2909478300205abb7-422.svg?fileID=7388822144124034973&amp;guid=c3206000af4b44e23b7d697ab4a53fbd&amp;type=3#img-d9c5f6c7ec0e9fd2909478300205abb7-422&quot;); -unity-background-scale-mode: scale-to-fit;" />
+            <ui:VisualElement style="display: flex; justify-content: space-between; align-items: flex-start; flex-shrink: 0; align-self: stretch; flex-direction: row;">
+                <ui:Label text="3:00" class="unity-label" style="flex-shrink: 0; color: #8A8784; font-size: 15px; white-space: nowrap;" />
+                <ui:Label text="●●●" class="unity-label" style="flex-shrink: 0; color: #8A8784; font-size: 15px; white-space: nowrap;" />
+            </ui:VisualElement>
+            <ui:VisualElement style="height: 24px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
+            <ui:VisualElement style="display: flex; height: 44px; align-items: center; flex-shrink: 0; align-self: stretch; flex-direction: row;">
+                <ui:VisualElement style="display: flex; width: 62px; height: 44px; justify-content: center; align-items: center; flex-shrink: 0; flex-direction: row;">
+                    <ui:VisualElement style="width: 62px; height: 40px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-da21f732054d5fe6532e881c3898b94a-2265.svg?fileID=7388822144124034973&amp;guid=bf340ffe8c54d4bb3945bec02686933a&amp;type=3#img-da21f732054d5fe6532e881c3898b94a-2265&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                </ui:VisualElement>
+                <ui:Label text="slate settings" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 26px; white-space: nowrap;" />
+            </ui:VisualElement>
+            <ui:VisualElement style="height: 12px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
+            <ui:VisualElement style="display: flex; padding: 18px; align-items: center; flex-shrink: 0; align-self: stretch; border-radius: 18px; border-width: 2px; border-color: #CCC; background-color: #FFF; flex-direction: row;">
+                <ui:VisualElement style="width: 64px; height: 47px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-44ae44605f3ceb7616dad81cc591ec52-7345.svg?fileID=7388822144124034973&amp;guid=90c112268c7374627b9d84ce0676e428&amp;type=3#img-44ae44605f3ceb7616dad81cc591ec52-7345&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                <ui:VisualElement style="display: flex; flex-direction: column; align-items: flex-start; flex-grow: 1; flex-shrink: 0; flex-basis: 0px;">
+                    <ui:Label text="slate" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 22px; white-space: nowrap;" />
+                    <ui:Label text="connected · battery 82%" class="unity-label" style="flex-shrink: 0; color: #8A8784; font-size: 15px; white-space: nowrap;" />
+                </ui:VisualElement>
+                <ui:VisualElement style="width: 22px; height: 22px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1893f1372d8aa3d3426e2d93f93803f4-501.svg?fileID=7388822144124034973&amp;guid=9d917bb6d964d429f91208f5d8d2283b&amp;type=3#img-1893f1372d8aa3d3426e2d93f93803f4-501&quot;); -unity-background-scale-mode: scale-to-fit;" />
+            </ui:VisualElement>
+            <ui:VisualElement style="height: 28px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
+            <ui:Label text="drawing timer" class="unity-label" style="flex-shrink: 0; align-self: stretch; color: #8A8784; font-size: 17px; white-space: normal;" />
+            <ui:VisualElement style="height: 10px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
+            <ui:VisualElement style="display: flex; padding: 4px; align-items: flex-start; flex-shrink: 0; align-self: stretch; border-radius: 30px; background-color: #CCC; flex-direction: row;">
+                <ui:VisualElement style="display: flex; height: 48px; justify-content: center; align-items: center; flex-grow: 1; flex-shrink: 0; flex-basis: 0px; border-radius: 26px; flex-direction: row;">
+                    <ui:VisualElement style="position: absolute; left: 0px; right: 0px; top: 0px; bottom: 0px; border-radius: 26px; border-width: 3px; border-color: #76B8E1; background-color: #FFF;" />
+                    <ui:Label text="3 min" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 20px; white-space: nowrap;" />
+                </ui:VisualElement>
+                <ui:VisualElement style="display: flex; height: 48px; justify-content: center; align-items: center; flex-grow: 1; flex-shrink: 0; flex-basis: 0px; border-radius: 26px; flex-direction: row;">
+                    <ui:VisualElement style="display: none; position: absolute; left: 0px; right: 0px; top: 0px; bottom: 0px; border-radius: 26px; border-width: 3px; border-color: #76B8E1; background-color: #FFF;" />
+                    <ui:Label text="5 min" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 20px; white-space: nowrap;" />
+                </ui:VisualElement>
+                <ui:VisualElement style="display: flex; height: 48px; justify-content: center; align-items: center; flex-grow: 1; flex-shrink: 0; flex-basis: 0px; border-radius: 26px; flex-direction: row;">
+                    <ui:VisualElement style="display: none; position: absolute; left: 0px; right: 0px; top: 0px; bottom: 0px; border-radius: 26px; border-width: 3px; border-color: #76B8E1; background-color: #FFF;" />
+                    <ui:Label text="10 min" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 20px; white-space: nowrap;" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement style="height: 10px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
+            <ui:Label text="the timer is a hard stop. you can always add a minute or two at the end." class="unity-label" style="flex-shrink: 0; align-self: stretch; color: #8A8784; font-size: 14px; white-space: normal;" />
+            <ui:VisualElement style="height: 24px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
+            <ui:VisualElement style="display: flex; flex-direction: column; align-items: flex-start; flex-shrink: 0; align-self: stretch;">
+                <ui:VisualElement style="display: flex; padding: 18px 0px; justify-content: space-between; align-items: center; flex-shrink: 0; align-self: stretch; border-bottom-width: 1px; border-bottom-color: #FFF; flex-direction: row;">
+                    <ui:Label text="daily nudge" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 18px; white-space: nowrap;" />
+                    <ui:VisualElement style="display: flex; width: 54px; height: 32px; padding: 3px; justify-content: flex-end; align-items: center; flex-shrink: 0; border-radius: 16px; background-color: #76B8E1; flex-direction: row;">
+                        <ui:VisualElement style="width: 26px; height: 26px; flex-shrink: 0; border-radius: 26px; background-color: #FFF;" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement style="display: flex; padding: 18px 0px; justify-content: space-between; align-items: center; flex-shrink: 0; align-self: stretch; border-bottom-width: 1px; border-bottom-color: #FFF; flex-direction: row;">
+                    <ui:Label text="quiet hours · 10pm – 8am" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 18px; white-space: nowrap;" />
+                    <ui:VisualElement style="display: flex; width: 54px; height: 32px; padding: 3px; justify-content: flex-end; align-items: center; flex-shrink: 0; border-radius: 16px; background-color: #76B8E1; flex-direction: row;">
+                        <ui:VisualElement style="width: 26px; height: 26px; flex-shrink: 0; border-radius: 26px; background-color: #FFF;" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement style="display: flex; padding: 18px 0px; justify-content: space-between; align-items: center; flex-shrink: 0; align-self: stretch; border-bottom-width: 1px; border-bottom-color: #FFF; flex-direction: row;">
+                    <ui:Label text="show prompt on phone too" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 18px; white-space: nowrap;" />
+                    <ui:VisualElement style="display: flex; width: 54px; height: 32px; padding: 3px; align-items: center; flex-shrink: 0; border-radius: 16px; background-color: #CCC; flex-direction: row;">
+                        <ui:VisualElement style="width: 26px; height: 26px; flex-shrink: 0; border-radius: 26px; background-color: #FFF;" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement style="flex-grow: 1; flex-shrink: 0; flex-basis: 0px; align-self: stretch; overflow: hidden;" />
+            <ui:VisualElement style="display: flex; height: 60px; padding: 0px 20px; justify-content: center; align-items: center; flex-shrink: 0; align-self: stretch; border-radius: 30px; background-color: #FFF; flex-direction: row;">
+                <ui:Label text="disconnect slate" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 22px; white-space: nowrap;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:Instance template="S01-slate-not-connected" style="position: absolute; left: 680px; top: 133px;">
+            <AttributeOverrides element-name="text-0" text="pebble." />
+            <AttributeOverrides element-name="text-1" text="slate" />
+            <AttributeOverrides element-name="text-2" text="not connected…" />
+        </ui:Instance>
+        <ui:VisualElement class="s02-slate-connected" style="display: none; position: absolute; left: 680px; top: 133px;">
+            <ui:VisualElement style="display: flex; flex-direction: column; justify-content: center; align-items: center; flex-grow: 1; flex-shrink: 0; flex-basis: 0px; align-self: stretch;">
+                <ui:Label text="pebble." class="unity-label" style="flex-shrink: 0; color: #FFF; font-size: 70px; white-space: nowrap;" />
+                <ui:Label text="slate" class="unity-label" style="flex-shrink: 0; color: #FFF; font-size: 150px; white-space: nowrap;" />
+                <ui:VisualElement style="width: 10px; height: 24px; flex-shrink: 0; overflow: hidden;" />
+                <ui:Label text="connected!" class="unity-label" style="flex-shrink: 0; color: #FFF; font-size: 36px; white-space: nowrap;" />
+                <ui:VisualElement style="width: 10px; height: 36px; flex-shrink: 0; overflow: hidden;" />
+                <ui:VisualElement style="width: 320px; height: 120px; flex-shrink: 0; overflow: hidden;">
+                    <ui:VisualElement style="position: absolute; left: 1.875%; right: 83.125%; top: 15%; bottom: 15%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="position: absolute; left: 6.875%; right: 88.125%; top: 20%; bottom: 76.667%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="position: absolute; left: 59.375%; right: 1.875%; top: 18.333%; bottom: 15%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="position: absolute; left: 75%; right: 17.5%; top: 86.667%; bottom: 10%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="height: 0px; position: absolute; left: 18.125%; right: 41.875%; top: 60px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="position: absolute; left: 31.25%; right: 55%; top: 31.667%; bottom: 31.667%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="position: absolute; left: 34.375%; right: 58.125%; top: 42.5%; bottom: 42.5%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

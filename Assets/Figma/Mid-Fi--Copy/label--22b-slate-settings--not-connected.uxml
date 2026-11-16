@@ -1,0 +1,4 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="label--22b-slate-settings--not-connected.uss" />
+    <ui:Label text="22b slate settings (not connected)" class="unity-label" style="color: #000; font-size: 40px; white-space: nowrap; flex-shrink: 0;" />
+</ui:UXML>

@@ -1,0 +1,138 @@
+.s01-slate-not-connected {
+    display: flex;
+    width: 1194px;
+    height: 834px;
+    flex-direction: column;
+    align-items: flex-start;
+    overflow: hidden;
+    background-color: #76B8E1;
+}
+
+.s01-slate-not-connected__e.s01-slate-not-connected__e.s01-slate-not-connected__e.s01-slate-not-connected__e.s01-slate-not-connected__e.s01-slate-not-connected__e.s01-slate-not-connected__e {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    flex-grow: 1;
+    flex-shrink: 0;
+    flex-basis: 0px;
+    align-self: stretch;
+}
+
+.s01-slate-not-connected__e-2.s01-slate-not-connected__e-2.s01-slate-not-connected__e-2.s01-slate-not-connected__e-2.s01-slate-not-connected__e-2.s01-slate-not-connected__e-2.s01-slate-not-connected__e-2 {
+    flex-shrink: 0;
+    color: #FFF;
+    font-size: 70px;
+    white-space: nowrap;
+}
+
+.s01-slate-not-connected__e-3.s01-slate-not-connected__e-3.s01-slate-not-connected__e-3.s01-slate-not-connected__e-3.s01-slate-not-connected__e-3.s01-slate-not-connected__e-3.s01-slate-not-connected__e-3 {
+    flex-shrink: 0;
+    color: #FFF;
+    font-size: 150px;
+    white-space: nowrap;
+}
+
+.s01-slate-not-connected__e-4.s01-slate-not-connected__e-4.s01-slate-not-connected__e-4.s01-slate-not-connected__e-4.s01-slate-not-connected__e-4.s01-slate-not-connected__e-4.s01-slate-not-connected__e-4 {
+    width: 10px;
+    height: 24px;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.s01-slate-not-connected__e-5.s01-slate-not-connected__e-5.s01-slate-not-connected__e-5.s01-slate-not-connected__e-5.s01-slate-not-connected__e-5.s01-slate-not-connected__e-5.s01-slate-not-connected__e-5 {
+    flex-shrink: 0;
+    color: #FFF;
+    font-size: 36px;
+    white-space: nowrap;
+}
+
+.s01-slate-not-connected__e-6.s01-slate-not-connected__e-6.s01-slate-not-connected__e-6.s01-slate-not-connected__e-6.s01-slate-not-connected__e-6.s01-slate-not-connected__e-6.s01-slate-not-connected__e-6 {
+    width: 10px;
+    height: 36px;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.s01-slate-not-connected__e-7.s01-slate-not-connected__e-7.s01-slate-not-connected__e-7.s01-slate-not-connected__e-7.s01-slate-not-connected__e-7.s01-slate-not-connected__e-7.s01-slate-not-connected__e-7 {
+    width: 320px;
+    height: 120px;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.s01-slate-not-connected__e-8.s01-slate-not-connected__e-8.s01-slate-not-connected__e-8.s01-slate-not-connected__e-8.s01-slate-not-connected__e-8.s01-slate-not-connected__e-8.s01-slate-not-connected__e-8 {
+    -unity-background-image-tint-color: #FFF;
+    position: absolute;
+    left: 1.875%;
+    right: 83.125%;
+    top: 15%;
+    bottom: 15%;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-263354e7473c3e66b42e83e25acf82cb-272.svg?fileID=7388822144124034973&guid=d3cf0f4d4ed624015a31af9e27d7eb67&type=3#img-263354e7473c3e66b42e83e25acf82cb-272");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.s01-slate-not-connected__e-9.s01-slate-not-connected__e-9.s01-slate-not-connected__e-9.s01-slate-not-connected__e-9.s01-slate-not-connected__e-9.s01-slate-not-connected__e-9.s01-slate-not-connected__e-9 {
+    -unity-background-image-tint-color: #FFF;
+    position: absolute;
+    left: 6.875%;
+    right: 88.125%;
+    top: 20%;
+    bottom: 76.667%;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-1b779ee53e495d78ff6ed98cf8f13567-238.svg?fileID=7388822144124034973&guid=0fb9b004a182d464091e318fe9d1c506&type=3#img-1b779ee53e495d78ff6ed98cf8f13567-238");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.s01-slate-not-connected__e-10.s01-slate-not-connected__e-10.s01-slate-not-connected__e-10.s01-slate-not-connected__e-10.s01-slate-not-connected__e-10.s01-slate-not-connected__e-10.s01-slate-not-connected__e-10 {
+    -unity-background-image-tint-color: #FFF;
+    position: absolute;
+    left: 59.375%;
+    right: 1.875%;
+    top: 18.333%;
+    bottom: 15%;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-a710fc4417317c918d11fc711041d314-279.svg?fileID=7388822144124034973&guid=058063035b8ce4e7ca66026607ef7fdd&type=3#img-a710fc4417317c918d11fc711041d314-279");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.s01-slate-not-connected__e-11.s01-slate-not-connected__e-11.s01-slate-not-connected__e-11.s01-slate-not-connected__e-11.s01-slate-not-connected__e-11.s01-slate-not-connected__e-11.s01-slate-not-connected__e-11 {
+    -unity-background-image-tint-color: #FFF;
+    position: absolute;
+    left: 75%;
+    right: 17.5%;
+    top: 86.667%;
+    bottom: 10%;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-16ead48a06bd853b44896aac86705af2-238.svg?fileID=7388822144124034973&guid=cf4d96c696da548c4b25ecfb7c1b2ce5&type=3#img-16ead48a06bd853b44896aac86705af2-238");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.s01-slate-not-connected__e-12.s01-slate-not-connected__e-12.s01-slate-not-connected__e-12.s01-slate-not-connected__e-12.s01-slate-not-connected__e-12.s01-slate-not-connected__e-12.s01-slate-not-connected__e-12 {
+    height: 0px;
+    position: absolute;
+    left: 18.125%;
+    right: 41.875%;
+    top: 60px;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-1dp1xmg07hkbum0brwdtq0vhnpl2-348.png?fileID=2800000&guid=9d6d69b0dc38d4d8f95559c618bffbcb&type=3#img-1dp1xmg07hkbum0brwdtq0vhnpl2-348");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.s01-slate-not-connected__e-13.s01-slate-not-connected__e-13.s01-slate-not-connected__e-13.s01-slate-not-connected__e-13.s01-slate-not-connected__e-13.s01-slate-not-connected__e-13.s01-slate-not-connected__e-13 {
+    position: absolute;
+    left: 31.25%;
+    right: 55%;
+    top: 31.667%;
+    bottom: 31.667%;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-1qd1rte1chx9he1se44se151kgpp-1419.png?fileID=2800000&guid=c77070d8941e64557a702ed7fd649ac3&type=3#img-1qd1rte1chx9he1se44se151kgpp-1419");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.s01-slate-not-connected__e-14.s01-slate-not-connected__e-14.s01-slate-not-connected__e-14.s01-slate-not-connected__e-14.s01-slate-not-connected__e-14.s01-slate-not-connected__e-14.s01-slate-not-connected__e-14 {
+    -unity-background-image-tint-color: #FFF;
+    position: absolute;
+    left: 35.625%;
+    right: 59.375%;
+    top: 43.333%;
+    bottom: 43.333%;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-3e12d8bb99bdc40d4a3cce51e3c23f0b-215.svg?fileID=7388822144124034973&guid=f18663e1e8d3647e480bd36061d5c5a4&type=3#img-3e12d8bb99bdc40d4a3cce51e3c23f0b-215");
+    -unity-background-scale-mode: scale-to-fit;
+}
+

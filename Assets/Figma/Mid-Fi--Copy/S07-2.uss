@@ -1,0 +1,90 @@
+.s07-2 {
+    width: 1194px;
+    height: 834px;
+    overflow: hidden;
+    background-color: #DDF3FC;
+}
+
+.s07-2__e.s07-2__e.s07-2__e.s07-2__e.s07-2__e.s07-2__e.s07-2__e {
+    width: 860px;
+    height: 668px;
+    position: absolute;
+    left: 167px;
+    top: 120px;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-eb3c9a7109f8f643136b526a1cf33613-9979.svg?fileID=7388822144124034973&guid=e81640cf6c2564e5a81df992e5195aac&type=3#img-eb3c9a7109f8f643136b526a1cf33613-9979");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.s07-2__e-2.s07-2__e-2.s07-2__e-2.s07-2__e-2.s07-2__e-2.s07-2__e-2.s07-2__e-2 {
+    color: #8A8784;
+    font-size: 30px;
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+    position: absolute;
+    left: 527px;
+    top: 760px;
+}
+
+.s07-2__e-3.s07-2__e-3.s07-2__e-3.s07-2__e-3.s07-2__e-3.s07-2__e-3.s07-2__e-3 {
+    width: 185px;
+    height: 185px;
+    position: absolute;
+    left: 498px;
+    top: 283px;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-fdb8c9c8a8c9851a9249a8a7e59b1e75-7239.svg?fileID=7388822144124034973&guid=1e557dff38b3542c8b4b007f83009917&type=3#img-fdb8c9c8a8c9851a9249a8a7e59b1e75-7239");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.s07-2__e-4.s07-2__e-4.s07-2__e-4.s07-2__e-4.s07-2__e-4.s07-2__e-4.s07-2__e-4 {
+    display: flex;
+    width: 1194px;
+    height: 110px;
+    padding: 0px 48px;
+    justify-content: space-between;
+    align-items: center;
+    overflow: hidden;
+    background-color: #76B8E1;
+    flex-direction: row;
+    position: absolute;
+    left: 0px;
+    top: 0px;
+}
+
+.s07-2__e-5.s07-2__e-5.s07-2__e-5.s07-2__e-5.s07-2__e-5.s07-2__e-5.s07-2__e-5 {
+    flex-shrink: 0;
+    color: #FFF;
+    font-size: 40px;
+    white-space: nowrap;
+}
+
+.s07-2__e-6.s07-2__e-6.s07-2__e-6.s07-2__e-6.s07-2__e-6.s07-2__e-6.s07-2__e-6 {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    flex-direction: row;
+}
+
+.s07-2__e-7.s07-2__e-7.s07-2__e-7.s07-2__e-7.s07-2__e-7.s07-2__e-7.s07-2__e-7 {
+    flex-shrink: 0;
+    color: #FFF;
+    font-size: 56px;
+    white-space: nowrap;
+}
+
+.s07-2__e-8.s07-2__e-8.s07-2__e-8.s07-2__e-8.s07-2__e-8.s07-2__e-8.s07-2__e-8 {
+    display: none;
+    flex-shrink: 0;
+    color: #FFF;
+    font-size: 56px;
+    white-space: nowrap;
+}
+
+.s07-2__e-9.s07-2__e-9.s07-2__e-9.s07-2__e-9.s07-2__e-9.s07-2__e-9.s07-2__e-9 {
+    display: none;
+    flex-shrink: 0;
+    color: #FFF;
+    font-size: 56px;
+    white-space: nowrap;
+}
+

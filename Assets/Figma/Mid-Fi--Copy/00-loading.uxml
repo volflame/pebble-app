@@ -1,0 +1,16 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="00-loading.uss" />
+    <Template name="S01-slate-not-connected" src="S01-slate-not-connected.uxml" />
+    <ui:VisualElement class="_00-loading" style="overflow: hidden; background-color: #FFF;">
+        <ui:VisualElement class="p00-welcome" style="position: absolute; left: 130px; top: 113px;">
+            <ui:VisualElement style="width: 418.32px; height: 874px; position: absolute; left: -8px; top: 0px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-713bcc3c9b97b8f7c64b597246938b71-15815.svg?fileID=7388822144124034973&amp;guid=3d8cd923a83774079a1281c9b1355b7d&amp;type=3#img-713bcc3c9b97b8f7c64b597246938b71-15815&quot;); background-position-x: 49.019%; background-position-y: 50%; background-size: 96.099% 100%; background-repeat: no-repeat;" />
+            <ui:Label text="pebble." class="unity-label" style="color: #FFF; font-size: 64px; -unity-text-align: middle-center; white-space: nowrap; position: absolute; left: 100px; top: 413px;" />
+            <ui:Label text="tap anywhere to start" class="unity-label" style="color: #FFF; font-size: 20px; -unity-text-align: middle-center; white-space: nowrap; position: absolute; left: 98px; top: 698px;" />
+        </ui:VisualElement>
+        <ui:Instance template="S01-slate-not-connected" style="position: absolute; left: 680px; top: 133px;">
+            <AttributeOverrides element-name="text-0" text="pebble." />
+            <AttributeOverrides element-name="text-1" text="slate" />
+            <AttributeOverrides element-name="text-2" text="not connected…" />
+        </ui:Instance>
+    </ui:VisualElement>
+</ui:UXML>

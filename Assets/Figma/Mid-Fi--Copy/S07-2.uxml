@@ -1,0 +1,16 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="S07-2.uss" />
+    <ui:VisualElement class="s07-2">
+        <ui:VisualElement class="s07-2__e" />
+        <ui:Label name="text-0" text="off it goes" class="unity-label s07-2__e-2" />
+        <ui:VisualElement class="s07-2__e-3" />
+        <ui:VisualElement class="s07-2__e-4">
+            <ui:Label name="text-1" text="sending back…" class="unity-label s07-2__e-5" />
+            <ui:VisualElement class="s07-2__e-6">
+                <ui:Label name="text-2" text="3:00" class="unity-label s07-2__e-7" />
+                <ui:Label name="text-3" text="5:00" class="unity-label s07-2__e-8" />
+                <ui:Label name="text-4" text="10:00" class="unity-label s07-2__e-9" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

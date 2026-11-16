@@ -1,0 +1,38 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="P07-drawing.uss" />
+    <ui:VisualElement class="p07-drawing">
+        <ui:VisualElement class="p07-drawing__e" />
+        <ui:VisualElement class="p07-drawing__e-2">
+            <ui:Label name="text-0" text="3:00" class="unity-label p07-drawing__e-3" />
+            <ui:Label name="text-1" text="●●●" class="unity-label p07-drawing__e-4" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p07-drawing__e-5" />
+        <ui:VisualElement class="p07-drawing__e-6">
+            <ui:Label name="text-2" text="drawing…" class="unity-label p07-drawing__e-7" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p07-drawing__e-8" />
+        <ui:Label name="text-3" text="look at your slate — the prompt is there." class="unity-label p07-drawing__e-9" />
+        <ui:VisualElement class="p07-drawing__e-10" />
+        <ui:VisualElement class="p07-drawing__e-11">
+            <ui:Label name="text-4" text="2:41" class="unity-label p07-drawing__e-12" />
+            <ui:Label name="text-5" text="4:41" class="unity-label p07-drawing__e-13" />
+            <ui:Label name="text-6" text="9:41" class="unity-label p07-drawing__e-14" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p07-drawing__e-15" />
+        <ui:VisualElement class="p07-drawing__e-16">
+            <ui:Label name="text-7" text="draw a muscular butterfly" class="unity-label p07-drawing__e-17" />
+            <ui:Label name="text-8" text="draw a muscular butterfly" class="unity-label p07-drawing__e-18" />
+            <ui:Label name="text-9" text="draw a muscular butterfly" class="unity-label p07-drawing__e-19" />
+            <ui:Label name="text-10" text="draw a muscular butterfly" class="unity-label p07-drawing__e-20" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p07-drawing__e-21" />
+        <ui:VisualElement class="p07-drawing__e-22">
+            <ui:VisualElement class="p07-drawing__e-23">
+                <ui:Label name="text-11" text="done early" class="unity-label p07-drawing__e-24" />
+            </ui:VisualElement>
+            <ui:VisualElement class="p07-drawing__e-25">
+                <ui:Label name="text-12" text="+ 2 min" class="unity-label p07-drawing__e-26" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

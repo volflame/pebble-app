@@ -1,0 +1,25 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="P21-skipped.uss" />
+    <ui:VisualElement class="p21-skipped">
+        <ui:VisualElement class="p21-skipped__e" />
+        <ui:VisualElement class="p21-skipped__e-2" />
+        <ui:VisualElement class="p21-skipped__e-3">
+            <ui:Label name="text-0" text="3:00" class="unity-label p21-skipped__e-4" />
+            <ui:Label name="text-1" text="●●●" class="unity-label p21-skipped__e-5" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p21-skipped__e-6" />
+        <ui:VisualElement class="p21-skipped__e-7">
+            <ui:Label name="text-2" text="skipped!" class="unity-label p21-skipped__e-8" />
+            <ui:Label name="text-3" text="four bounces, then gone. it still counts — one more toward your next milestone." class="unity-label p21-skipped__e-9" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p21-skipped__e-10" />
+        <ui:VisualElement class="p21-skipped__e-11">
+            <ui:Label name="text-4" text="back home" class="unity-label p21-skipped__e-12" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p21-skipped__e-13" />
+        <ui:VisualElement class="p21-skipped__e-14">
+            <ui:Label name="text-5" text="see my milestones" class="unity-label p21-skipped__e-15" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p21-skipped__e-16" />
+    </ui:VisualElement>
+</ui:UXML>

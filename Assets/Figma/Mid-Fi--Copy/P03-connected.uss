@@ -1,0 +1,135 @@
+.p03-connected {
+    display: flex;
+    width: 402px;
+    height: 874px;
+    padding: 18px 28px 36px;
+    flex-direction: column;
+    align-items: flex-start;
+    overflow: hidden;
+    background-color: #DDF3FC;
+}
+
+.p03-connected__e.p03-connected__e.p03-connected__e.p03-connected__e.p03-connected__e.p03-connected__e.p03-connected__e {
+    height: 170px;
+    position: absolute;
+    left: 0px;
+    right: 0px;
+    top: 0px;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-d9c5f6c7ec0e9fd2909478300205abb7-422.svg?fileID=7388822144124034973&guid=c3206000af4b44e23b7d697ab4a53fbd&type=3#img-d9c5f6c7ec0e9fd2909478300205abb7-422");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.p03-connected__e-2.p03-connected__e-2.p03-connected__e-2.p03-connected__e-2.p03-connected__e-2.p03-connected__e-2.p03-connected__e-2 {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-shrink: 0;
+    align-self: stretch;
+    flex-direction: row;
+}
+
+.p03-connected__e-3.p03-connected__e-3.p03-connected__e-3.p03-connected__e-3.p03-connected__e-3.p03-connected__e-3.p03-connected__e-3 {
+    flex-shrink: 0;
+    color: #8A8784;
+    font-size: 15px;
+    white-space: nowrap;
+}
+
+.p03-connected__e-4.p03-connected__e-4.p03-connected__e-4.p03-connected__e-4.p03-connected__e-4.p03-connected__e-4.p03-connected__e-4 {
+    flex-shrink: 0;
+    color: #8A8784;
+    font-size: 15px;
+    white-space: nowrap;
+}
+
+.p03-connected__e-5.p03-connected__e-5.p03-connected__e-5.p03-connected__e-5.p03-connected__e-5.p03-connected__e-5.p03-connected__e-5 {
+    height: 24px;
+    flex-shrink: 0;
+    align-self: stretch;
+    overflow: hidden;
+}
+
+.p03-connected__e-6.p03-connected__e-6.p03-connected__e-6.p03-connected__e-6.p03-connected__e-6.p03-connected__e-6.p03-connected__e-6 {
+    flex-grow: 1;
+    flex-shrink: 0;
+    flex-basis: 0px;
+    align-self: stretch;
+    overflow: hidden;
+}
+
+.p03-connected__e-7.p03-connected__e-7.p03-connected__e-7.p03-connected__e-7.p03-connected__e-7.p03-connected__e-7.p03-connected__e-7 {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+    align-self: stretch;
+}
+
+.p03-connected__e-8.p03-connected__e-8.p03-connected__e-8.p03-connected__e-8.p03-connected__e-8.p03-connected__e-8.p03-connected__e-8 {
+    width: 120px;
+    height: 120px;
+    flex-shrink: 0;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-f9f699413c5f93cd6d125786c81264ce-363.svg?fileID=7388822144124034973&guid=da045655b0c8f4a0d9fe78cd83116ac6&type=3#img-f9f699413c5f93cd6d125786c81264ce-363");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.p03-connected__e-9.p03-connected__e-9.p03-connected__e-9.p03-connected__e-9.p03-connected__e-9.p03-connected__e-9.p03-connected__e-9 {
+    height: 18px;
+    flex-shrink: 0;
+    align-self: stretch;
+    overflow: hidden;
+}
+
+.p03-connected__e-10.p03-connected__e-10.p03-connected__e-10.p03-connected__e-10.p03-connected__e-10.p03-connected__e-10.p03-connected__e-10 {
+    flex-shrink: 0;
+    align-self: stretch;
+    color: #2B2A28;
+    font-size: 34px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.p03-connected__e-11.p03-connected__e-11.p03-connected__e-11.p03-connected__e-11.p03-connected__e-11.p03-connected__e-11.p03-connected__e-11 {
+    height: 10px;
+    flex-shrink: 0;
+    align-self: stretch;
+    overflow: hidden;
+}
+
+.p03-connected__e-12.p03-connected__e-12.p03-connected__e-12.p03-connected__e-12.p03-connected__e-12.p03-connected__e-12.p03-connected__e-12 {
+    flex-shrink: 0;
+    align-self: stretch;
+    color: #8A8784;
+    font-size: 17px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.p03-connected__e-13.p03-connected__e-13.p03-connected__e-13.p03-connected__e-13.p03-connected__e-13.p03-connected__e-13.p03-connected__e-13 {
+    flex-grow: 1;
+    flex-shrink: 0;
+    flex-basis: 0px;
+    align-self: stretch;
+    overflow: hidden;
+}
+
+.p03-connected__e-14.p03-connected__e-14.p03-connected__e-14.p03-connected__e-14.p03-connected__e-14.p03-connected__e-14.p03-connected__e-14 {
+    display: flex;
+    height: 60px;
+    padding: 0px 20px;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    align-self: stretch;
+    border-radius: 30px;
+    background-color: #76B8E1;
+    flex-direction: row;
+}
+
+.p03-connected__e-15.p03-connected__e-15.p03-connected__e-15.p03-connected__e-15.p03-connected__e-15.p03-connected__e-15.p03-connected__e-15 {
+    flex-shrink: 0;
+    color: #2B2A28;
+    font-size: 22px;
+    white-space: nowrap;
+}
+

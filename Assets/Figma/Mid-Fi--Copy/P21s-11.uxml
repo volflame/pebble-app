@@ -1,0 +1,19 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="P21s-11.uss" />
+    <ui:VisualElement class="p21s-11">
+        <ui:VisualElement class="p21s-11__e" />
+        <ui:VisualElement class="p21s-11__e-2" />
+        <ui:VisualElement class="p21s-11__e-3">
+            <ui:Label name="text-0" text="3:00" class="unity-label p21s-11__e-4" />
+            <ui:Label name="text-1" text="●●●" class="unity-label p21s-11__e-5" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p21s-11__e-6">
+            <ui:VisualElement class="p21s-11__e-7" />
+            <ui:VisualElement class="p21s-11__e-8" />
+            <ui:VisualElement class="p21s-11__e-9" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p21s-11__e-10">
+            <ui:Label name="text-2" text="tap to skip your pebble" class="unity-label p21s-11__e-11" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

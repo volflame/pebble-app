@@ -1,0 +1,37 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="S07-sent-back.uss" />
+    <ui:VisualElement class="s07-sent-back">
+        <ui:VisualElement class="s07-sent-back__e" />
+        <ui:Label name="text-0" text="your drawing is on your phone" class="unity-label s07-sent-back__e-2" />
+        <ui:VisualElement class="s07-sent-back__e-3">
+            <ui:VisualElement class="s07-sent-back__e-4">
+                <ui:VisualElement class="s07-sent-back__e-5" />
+                <ui:VisualElement class="s07-sent-back__e-6" />
+                <ui:VisualElement class="s07-sent-back__e-7" />
+            </ui:VisualElement>
+            <ui:VisualElement class="s07-sent-back__e-8">
+                <ui:VisualElement class="s07-sent-back__e-9" />
+                <ui:VisualElement class="s07-sent-back__e-10" />
+                <ui:VisualElement class="s07-sent-back__e-11" />
+            </ui:VisualElement>
+            <ui:VisualElement class="s07-sent-back__e-12">
+                <ui:VisualElement class="s07-sent-back__e-13" />
+                <ui:VisualElement class="s07-sent-back__e-14" />
+                <ui:VisualElement class="s07-sent-back__e-15" />
+            </ui:VisualElement>
+            <ui:VisualElement class="s07-sent-back__e-16">
+                <ui:VisualElement class="s07-sent-back__e-17" />
+                <ui:VisualElement class="s07-sent-back__e-18" />
+                <ui:VisualElement class="s07-sent-back__e-19" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="s07-sent-back__e-20">
+            <ui:Label name="text-1" text="sent back" class="unity-label s07-sent-back__e-21" />
+            <ui:VisualElement class="s07-sent-back__e-22">
+                <ui:Label name="text-2" text="3:00" class="unity-label s07-sent-back__e-23" />
+                <ui:Label name="text-3" text="5:00" class="unity-label s07-sent-back__e-24" />
+                <ui:Label name="text-4" text="10:00" class="unity-label s07-sent-back__e-25" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

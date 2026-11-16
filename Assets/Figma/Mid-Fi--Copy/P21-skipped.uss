@@ -1,0 +1,155 @@
+.p21-skipped {
+    display: flex;
+    width: 402px;
+    height: 874px;
+    padding: 18px 28px 36px;
+    flex-direction: column;
+    align-items: flex-start;
+    overflow: hidden;
+    background-color: #0088CE;
+}
+
+.p21-skipped__e.p21-skipped__e.p21-skipped__e.p21-skipped__e.p21-skipped__e.p21-skipped__e.p21-skipped__e {
+    position: absolute;
+    left: 0px;
+    right: 0px;
+    top: 0px;
+    bottom: 0px;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-78c8d49961162b3b638fae071fa2492e-5060.svg?fileID=7388822144124034973&guid=63b0e71e0041348868919c79da2d8cc7&type=3#img-78c8d49961162b3b638fae071fa2492e-5060");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.p21-skipped__e-2.p21-skipped__e-2.p21-skipped__e-2.p21-skipped__e-2.p21-skipped__e-2.p21-skipped__e-2.p21-skipped__e-2 {
+    height: 120px;
+    position: absolute;
+    left: 0px;
+    right: 0px;
+    top: 0px;
+    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-00740503619e27a1234ab1ba196f2ba0-378.svg?fileID=7388822144124034973&guid=9185eedb4a6cf4ada8345d22765be1c3&type=3#img-00740503619e27a1234ab1ba196f2ba0-378");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.p21-skipped__e-3.p21-skipped__e-3.p21-skipped__e-3.p21-skipped__e-3.p21-skipped__e-3.p21-skipped__e-3.p21-skipped__e-3 {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-shrink: 0;
+    align-self: stretch;
+    overflow: hidden;
+    flex-direction: row;
+}
+
+.p21-skipped__e-4.p21-skipped__e-4.p21-skipped__e-4.p21-skipped__e-4.p21-skipped__e-4.p21-skipped__e-4.p21-skipped__e-4 {
+    flex-shrink: 0;
+    color: #FFF;
+    font-size: 15px;
+    white-space: nowrap;
+}
+
+.p21-skipped__e-5.p21-skipped__e-5.p21-skipped__e-5.p21-skipped__e-5.p21-skipped__e-5.p21-skipped__e-5.p21-skipped__e-5 {
+    flex-shrink: 0;
+    color: #FFF;
+    font-size: 15px;
+    white-space: nowrap;
+}
+
+.p21-skipped__e-6.p21-skipped__e-6.p21-skipped__e-6.p21-skipped__e-6.p21-skipped__e-6.p21-skipped__e-6.p21-skipped__e-6 {
+    flex-grow: 1;
+    flex-shrink: 0;
+    flex-basis: 0px;
+    align-self: stretch;
+    overflow: hidden;
+}
+
+.p21-skipped__e-7.p21-skipped__e-7.p21-skipped__e-7.p21-skipped__e-7.p21-skipped__e-7.p21-skipped__e-7.p21-skipped__e-7 {
+    display: flex;
+    padding: 24px 22px;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+    align-self: stretch;
+    border-radius: 24px;
+    overflow: hidden;
+    background-color: rgba(255, 255, 255, 0.92);
+}
+
+.p21-skipped__e-8.p21-skipped__e-8.p21-skipped__e-8.p21-skipped__e-8.p21-skipped__e-8.p21-skipped__e-8.p21-skipped__e-8 {
+    flex-shrink: 0;
+    align-self: stretch;
+    color: #000;
+    font-size: 34px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.p21-skipped__e-9.p21-skipped__e-9.p21-skipped__e-9.p21-skipped__e-9.p21-skipped__e-9.p21-skipped__e-9.p21-skipped__e-9 {
+    flex-shrink: 0;
+    align-self: stretch;
+    color: #8A8784;
+    font-size: 17px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.p21-skipped__e-10.p21-skipped__e-10.p21-skipped__e-10.p21-skipped__e-10.p21-skipped__e-10.p21-skipped__e-10.p21-skipped__e-10 {
+    flex-grow: 1;
+    flex-shrink: 0;
+    flex-basis: 0px;
+    align-self: stretch;
+    overflow: hidden;
+}
+
+.p21-skipped__e-11.p21-skipped__e-11.p21-skipped__e-11.p21-skipped__e-11.p21-skipped__e-11.p21-skipped__e-11.p21-skipped__e-11 {
+    display: flex;
+    height: 60px;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    align-self: stretch;
+    border-radius: 30px;
+    overflow: hidden;
+    background-color: #76B8E1;
+    flex-direction: row;
+}
+
+.p21-skipped__e-12.p21-skipped__e-12.p21-skipped__e-12.p21-skipped__e-12.p21-skipped__e-12.p21-skipped__e-12.p21-skipped__e-12 {
+    flex-shrink: 0;
+    color: #000;
+    font-size: 22px;
+    white-space: nowrap;
+}
+
+.p21-skipped__e-13.p21-skipped__e-13.p21-skipped__e-13.p21-skipped__e-13.p21-skipped__e-13.p21-skipped__e-13.p21-skipped__e-13 {
+    width: 10px;
+    height: 14px;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.p21-skipped__e-14.p21-skipped__e-14.p21-skipped__e-14.p21-skipped__e-14.p21-skipped__e-14.p21-skipped__e-14.p21-skipped__e-14 {
+    display: flex;
+    height: 60px;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    align-self: stretch;
+    border-radius: 30px;
+    overflow: hidden;
+    background-color: #FFF;
+    flex-direction: row;
+}
+
+.p21-skipped__e-15.p21-skipped__e-15.p21-skipped__e-15.p21-skipped__e-15.p21-skipped__e-15.p21-skipped__e-15.p21-skipped__e-15 {
+    flex-shrink: 0;
+    color: #000;
+    font-size: 22px;
+    white-space: nowrap;
+}
+
+.p21-skipped__e-16.p21-skipped__e-16.p21-skipped__e-16.p21-skipped__e-16.p21-skipped__e-16.p21-skipped__e-16.p21-skipped__e-16 {
+    width: 10px;
+    height: 14px;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+

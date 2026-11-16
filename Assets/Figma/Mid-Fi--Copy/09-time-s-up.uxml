@@ -1,0 +1,46 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="09-time-s-up.uss" />
+    <Template name="P08-time-s-up" src="P08-time-s-up.uxml" />
+    <ui:VisualElement class="_09-time-s-up" style="overflow: hidden; background-color: #FFF;">
+        <ui:Instance template="P08-time-s-up" style="position: absolute; left: 130px; top: 113px;">
+            <AttributeOverrides element-name="text-0" text="3:00" />
+            <AttributeOverrides element-name="text-1" text="●●●" />
+            <AttributeOverrides element-name="text-2" text="0:00" />
+            <AttributeOverrides element-name="text-3" text="time's up!" />
+            <AttributeOverrides element-name="text-4" text="want a little longer?" />
+            <AttributeOverrides element-name="text-5" text="+ 1 min" />
+            <AttributeOverrides element-name="text-6" text="+ 2 min" />
+            <AttributeOverrides element-name="text-7" text="no, I'm done" />
+        </ui:Instance>
+        <ui:VisualElement class="s05-slate-time-s-up" style="position: absolute; left: 680px; top: 133px;">
+            <ui:VisualElement style="display: flex; height: 110px; padding: 0px 48px; justify-content: space-between; align-items: center; flex-shrink: 0; align-self: stretch; background-color: #76B8E1; flex-direction: row;">
+                <ui:VisualElement style="display: flex; align-items: flex-start; flex-shrink: 0; overflow: hidden; flex-direction: row;">
+                    <ui:Label text="draw a muscular butterfly" class="unity-label" style="flex-shrink: 0; color: #FFF; font-size: 40px; white-space: nowrap;" />
+                    <ui:Label text="draw a muscular butterfly" class="unity-label" style="display: none; flex-shrink: 0; color: #FFF; font-size: 40px; white-space: nowrap;" />
+                    <ui:Label text="draw a muscular butterfly" class="unity-label" style="display: none; flex-shrink: 0; color: #FFF; font-size: 40px; white-space: nowrap;" />
+                    <ui:Label text="draw a muscular butterfly" class="unity-label" style="display: none; flex-shrink: 0; color: #FFF; font-size: 40px; white-space: nowrap;" />
+                </ui:VisualElement>
+                <ui:Label text="0:00" class="unity-label" style="flex-shrink: 0; color: #FFF; font-size: 56px; white-space: nowrap;" />
+            </ui:VisualElement>
+            <ui:VisualElement style="display: flex; flex-direction: column; justify-content: center; align-items: center; flex-grow: 1; flex-shrink: 0; flex-basis: 0px; align-self: stretch;">
+                <ui:Label text="time's up!" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 110px; white-space: nowrap;" />
+                <ui:Label text="would you like to extend your time?" class="unity-label" style="flex-shrink: 0; color: #8A8784; font-size: 30px; white-space: nowrap;" />
+                <ui:VisualElement style="width: 10px; height: 28px; flex-shrink: 0; overflow: hidden;" />
+                <ui:VisualElement style="display: flex; align-items: center; flex-shrink: 0; flex-direction: row;">
+                    <ui:VisualElement style="display: flex; width: 230px; height: 131px; justify-content: center; align-items: center; flex-shrink: 0; border-radius: 46px; flex-direction: row;">
+                        <ui:VisualElement style="position: absolute; left: 0px; right: 0px; top: 0px; bottom: 0px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-350068f8301567012679d98735f56ca9-2332.svg?fileID=7388822144124034973&amp;guid=c9d27d8ef331245a3a513163160440b0&amp;type=3#img-350068f8301567012679d98735f56ca9-2332&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                        <ui:Label text="+1 min" class="unity-label" style="position: absolute; left: 50%; margin-left: -53px; top: 50%; margin-top: -19.5px; color: #2B2A28; font-size: 36px; -unity-text-align: middle-center; white-space: nowrap;" />
+                    </ui:VisualElement>
+                    <ui:VisualElement style="display: flex; width: 230px; height: 131px; justify-content: center; align-items: center; flex-shrink: 0; border-radius: 46px; flex-direction: row;">
+                        <ui:VisualElement style="position: absolute; left: 0px; right: 0px; top: 0px; bottom: 0px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-dd78bb15b6e28165547bf63ee24cc0a2-2332.svg?fileID=7388822144124034973&amp;guid=bcbab73bae08c45178f289f39408e7c1&amp;type=3#img-dd78bb15b6e28165547bf63ee24cc0a2-2332&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                        <ui:Label text="+2 min" class="unity-label" style="position: absolute; left: 50%; margin-left: -57px; top: 50%; margin-top: -19.5px; color: #2B2A28; font-size: 36px; -unity-text-align: middle-center; white-space: nowrap;" />
+                    </ui:VisualElement>
+                    <ui:VisualElement style="display: flex; width: 240px; height: 163px; justify-content: center; align-items: center; flex-shrink: 0; border-radius: 46px; flex-direction: row;">
+                        <ui:VisualElement style="position: absolute; left: 0px; right: 0px; top: 0px; bottom: 0px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-845c2df348c00a31cc30d4ab0edb088e-1921.svg?fileID=7388822144124034973&amp;guid=44bdf2b6c7cf447f08e51fcdd6894c90&amp;type=3#img-845c2df348c00a31cc30d4ab0edb088e-1921&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                        <ui:Label text="no" class="unity-label" style="position: absolute; left: 50%; margin-left: -27px; top: 50%; margin-top: -16.5px; color: #2B2A28; font-size: 38px; -unity-text-align: middle-center; white-space: nowrap;" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

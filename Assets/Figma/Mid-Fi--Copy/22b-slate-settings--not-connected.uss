@@ -1,0 +1,27 @@
+.p17b-slate-settings-not-connected {
+    display: flex;
+    width: 402px;
+    height: 874px;
+    padding: 18px 28px 36px;
+    flex-direction: column;
+    align-items: flex-start;
+    overflow: hidden;
+    background-color: #DDF3FC;
+}
+
+._22b-slate-settings-not-connected {
+    width: 2000px;
+    height: 1100px;
+    flex-shrink: 0;
+}
+
+.unity-ui-document__root > ._22b-slate-settings-not-connected {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    right: 0px;
+    bottom: 0px;
+    width: auto;
+    height: auto;
+}
+

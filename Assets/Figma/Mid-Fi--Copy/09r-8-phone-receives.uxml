@@ -1,0 +1,26 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="09r-8-phone-receives.uss" />
+    <Template name="S07-sent-back" src="S07-sent-back.uxml" />
+    <ui:VisualElement class="_09r-8-phone-receives" style="overflow: hidden; background-color: #FFF;">
+        <ui:VisualElement class="p08r-2" style="position: absolute; left: 130px; top: 113px;">
+            <ui:VisualElement style="height: 170px; position: absolute; left: 0px; right: 0px; top: 0px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-d9c5f6c7ec0e9fd2909478300205abb7-422.svg?fileID=7388822144124034973&amp;guid=c3206000af4b44e23b7d697ab4a53fbd&amp;type=3#img-d9c5f6c7ec0e9fd2909478300205abb7-422&quot;); -unity-background-scale-mode: scale-to-fit;" />
+            <ui:VisualElement style="display: flex; justify-content: space-between; align-items: flex-start; flex-shrink: 0; align-self: stretch; overflow: hidden; flex-direction: row;">
+                <ui:Label text="3:00" class="unity-label" style="flex-shrink: 0; color: #8A8784; font-size: 15px; white-space: nowrap;" />
+                <ui:Label text="●●●" class="unity-label" style="flex-shrink: 0; color: #8A8784; font-size: 15px; white-space: nowrap;" />
+            </ui:VisualElement>
+            <ui:VisualElement style="display: flex; height: 44px; align-items: center; flex-shrink: 0; align-self: stretch; overflow: hidden; flex-direction: row;">
+                <ui:Label text="coming back…" class="unity-label" style="flex-shrink: 0; color: #000; font-size: 26px; white-space: nowrap;" />
+            </ui:VisualElement>
+            <ui:VisualElement style="flex-grow: 1; flex-shrink: 0; flex-basis: 0px; align-self: stretch; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-2746a923ce3b1ea8ab96becc07482f0c-17194.svg?fileID=7388822144124034973&amp;guid=5e4785d23680e4e0c97a21b25fe395bb&amp;type=3#img-2746a923ce3b1ea8ab96becc07482f0c-17194&quot;); -unity-background-scale-mode: scale-to-fit;" />
+            <ui:Label text="your drawing is on its way" class="unity-label" style="flex-shrink: 0; align-self: stretch; color: #8A8784; font-size: 17px; -unity-text-align: middle-center; white-space: normal;" />
+            <ui:VisualElement style="height: 24px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
+        </ui:VisualElement>
+        <ui:Instance template="S07-sent-back" style="position: absolute; left: 680px; top: 133px;">
+            <AttributeOverrides element-name="text-0" text="your drawing is on your phone" />
+            <AttributeOverrides element-name="text-1" text="sent back" />
+            <AttributeOverrides element-name="text-2" text="3:00" />
+            <AttributeOverrides element-name="text-3" text="5:00" />
+            <AttributeOverrides element-name="text-4" text="10:00" />
+        </ui:Instance>
+    </ui:VisualElement>
+</ui:UXML>

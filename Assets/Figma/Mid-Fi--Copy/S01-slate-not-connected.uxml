@@ -1,0 +1,21 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="S01-slate-not-connected.uss" />
+    <ui:VisualElement class="s01-slate-not-connected">
+        <ui:VisualElement class="s01-slate-not-connected__e">
+            <ui:Label name="text-0" text="pebble." class="unity-label s01-slate-not-connected__e-2" />
+            <ui:Label name="text-1" text="slate" class="unity-label s01-slate-not-connected__e-3" />
+            <ui:VisualElement class="s01-slate-not-connected__e-4" />
+            <ui:Label name="text-2" text="not connected…" class="unity-label s01-slate-not-connected__e-5" />
+            <ui:VisualElement class="s01-slate-not-connected__e-6" />
+            <ui:VisualElement class="s01-slate-not-connected__e-7">
+                <ui:VisualElement class="s01-slate-not-connected__e-8" />
+                <ui:VisualElement class="s01-slate-not-connected__e-9" />
+                <ui:VisualElement class="s01-slate-not-connected__e-10" />
+                <ui:VisualElement class="s01-slate-not-connected__e-11" />
+                <ui:VisualElement class="s01-slate-not-connected__e-12" />
+                <ui:VisualElement class="s01-slate-not-connected__e-13" />
+                <ui:VisualElement class="s01-slate-not-connected__e-14" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

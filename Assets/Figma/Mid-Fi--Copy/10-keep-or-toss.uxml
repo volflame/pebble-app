@@ -1,0 +1,22 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="10-keep-or-toss.uss" />
+    <Template name="P09-keep-or-toss" src="P09-keep-or-toss.uxml" />
+    <Template name="S06-slate-done" src="S06-slate-done.uxml" />
+    <ui:VisualElement class="_10-keep-or-toss" style="overflow: hidden; background-color: #FFF;">
+        <ui:Instance template="P09-keep-or-toss" style="position: absolute; left: 130px; top: 113px;">
+            <AttributeOverrides element-name="text-0" text="3:00" />
+            <AttributeOverrides element-name="text-1" text="●●●" />
+            <AttributeOverrides element-name="text-2" text="looks great!" />
+            <AttributeOverrides element-name="text-3" text="draw a muscular butterfly · 3:00" />
+            <AttributeOverrides element-name="text-4" text="draw a muscular butterfly · 5:00" />
+            <AttributeOverrides element-name="text-5" text="draw a muscular butterfly · 10:00" />
+            <AttributeOverrides element-name="text-6" text="would you like to…" />
+            <AttributeOverrides element-name="text-7" text="keep" />
+            <AttributeOverrides element-name="text-8" text="toss" />
+        </ui:Instance>
+        <ui:Instance template="S06-slate-done" style="position: absolute; left: 680px; top: 133px;">
+            <AttributeOverrides element-name="text-0" text="you're done!" />
+            <AttributeOverrides element-name="text-1" text="sent to your phone. decide there whether to keep it." />
+        </ui:Instance>
+    </ui:VisualElement>
+</ui:UXML>

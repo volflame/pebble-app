@@ -1,0 +1,86 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="20b-pick-pebbles--from-garden.uss" />
+    <Template name="S01-slate-not-connected" src="S01-slate-not-connected.uxml" />
+    <ui:VisualElement class="_20b-pick-pebbles-from-garden" style="overflow: hidden; background-color: #FFF;">
+        <ui:Instance template="S01-slate-not-connected" style="position: absolute; left: 680px; top: 133px;">
+            <AttributeOverrides element-name="text-0" text="pebble." />
+            <AttributeOverrides element-name="text-1" text="slate" />
+            <AttributeOverrides element-name="text-2" text="not connected…" />
+        </ui:Instance>
+        <ui:VisualElement class="s02-slate-connected" style="display: none; position: absolute; left: 680px; top: 133px;">
+            <ui:VisualElement style="display: flex; flex-direction: column; justify-content: center; align-items: center; flex-grow: 1; flex-shrink: 0; flex-basis: 0px; align-self: stretch;">
+                <ui:Label text="pebble." class="unity-label" style="flex-shrink: 0; color: #FFF; font-size: 70px; white-space: nowrap;" />
+                <ui:Label text="slate" class="unity-label" style="flex-shrink: 0; color: #FFF; font-size: 150px; white-space: nowrap;" />
+                <ui:VisualElement style="width: 10px; height: 24px; flex-shrink: 0; overflow: hidden;" />
+                <ui:Label text="connected!" class="unity-label" style="flex-shrink: 0; color: #FFF; font-size: 36px; white-space: nowrap;" />
+                <ui:VisualElement style="width: 10px; height: 36px; flex-shrink: 0; overflow: hidden;" />
+                <ui:VisualElement style="width: 320px; height: 120px; flex-shrink: 0; overflow: hidden;">
+                    <ui:VisualElement style="position: absolute; left: 1.875%; right: 83.125%; top: 15%; bottom: 15%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="position: absolute; left: 6.875%; right: 88.125%; top: 20%; bottom: 76.667%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="position: absolute; left: 59.375%; right: 1.875%; top: 18.333%; bottom: 15%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="position: absolute; left: 75%; right: 17.5%; top: 86.667%; bottom: 10%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="height: 0px; position: absolute; left: 18.125%; right: 41.875%; top: 60px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="position: absolute; left: 31.25%; right: 55%; top: 31.667%; bottom: 31.667%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="position: absolute; left: 34.375%; right: 58.125%; top: 42.5%; bottom: 42.5%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="p19b-pick-pebbles-from-garden" style="position: absolute; left: 130px; top: 113px;">
+            <ui:VisualElement style="height: 170px; position: absolute; left: 0px; right: 0px; top: 0px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-d9c5f6c7ec0e9fd2909478300205abb7-422.svg?fileID=7388822144124034973&amp;guid=c3206000af4b44e23b7d697ab4a53fbd&amp;type=3#img-d9c5f6c7ec0e9fd2909478300205abb7-422&quot;); -unity-background-scale-mode: scale-to-fit;" />
+            <ui:VisualElement style="display: flex; justify-content: space-between; align-items: flex-start; flex-shrink: 0; align-self: stretch; flex-direction: row;">
+                <ui:Label text="3:00" class="unity-label" style="flex-shrink: 0; color: #8A8784; font-size: 15px; white-space: nowrap;" />
+                <ui:Label text="●●●" class="unity-label" style="flex-shrink: 0; color: #8A8784; font-size: 15px; white-space: nowrap;" />
+            </ui:VisualElement>
+            <ui:VisualElement style="height: 24px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
+            <ui:VisualElement style="display: flex; height: 44px; align-items: center; flex-shrink: 0; align-self: stretch; flex-direction: row;">
+                <ui:VisualElement style="display: flex; width: 62px; height: 44px; justify-content: center; align-items: center; flex-shrink: 0; flex-direction: row;">
+                    <ui:VisualElement style="width: 62px; height: 40px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-4fd673e92e25fccc0d2c24f08c8bcdae-2270.svg?fileID=7388822144124034973&amp;guid=c6b28f2c2e8f446349bb12d514cd5840&amp;type=3#img-4fd673e92e25fccc0d2c24f08c8bcdae-2270&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                </ui:VisualElement>
+                <ui:Label text="share with Sam" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 26px; white-space: nowrap;" />
+            </ui:VisualElement>
+            <ui:Label text="tap drawings to choose what Sam can see" class="unity-label" style="flex-shrink: 0; color: #8A8784; font-size: 15px; white-space: nowrap;" />
+            <ui:VisualElement style="height: 40px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
+            <ui:VisualElement style="display: flex; align-items: flex-start; align-content: flex-start; flex-wrap: wrap; flex-shrink: 0; align-self: stretch; overflow: hidden; flex-direction: row;">
+                <ui:VisualElement style="display: none; width: 166px; height: 166px; padding: 10px; flex-direction: column; align-items: flex-start; flex-shrink: 0; border-radius: 16px; border-width: 2px; border-color: #2B2A28; overflow: hidden; background-color: #FFF;">
+                    <ui:VisualElement style="width: 146px; height: 96px; flex-shrink: 0;">
+                        <ui:VisualElement style="width: 93px; height: 90px; overflow: hidden; position: absolute; left: 27px; top: 3px;">
+                            <ui:VisualElement style="position: absolute; left: 7.847%; right: 3.823%; top: 4.555%; bottom: 4.555%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement style="flex-grow: 1; flex-shrink: 0; flex-basis: 0px; align-self: stretch; overflow: hidden;" />
+                    <ui:Label text="today&#10;muscular butterfly" class="unity-label" style="flex-shrink: 0; align-self: stretch; color: #8A8784; font-size: 13px; white-space: normal;" />
+                    <ui:VisualElement style="width: 40px; height: 40px; position: absolute; right: 6px; top: 6px; overflow: hidden;">
+                        <ui:VisualElement style="position: absolute; left: 7.5%; right: 7.5%; top: 7.5%; bottom: 7.5%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    </ui:VisualElement>
+                    <ui:VisualElement style="display: none; width: 40px; height: 40px; position: absolute; right: 6px; top: 6px; overflow: hidden;">
+                        <ui:VisualElement style="position: absolute; left: 3.798%; right: 4.43%; top: 3.164%; bottom: 1.899%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                        <ui:VisualElement style="position: absolute; left: 27.216%; right: 9.493%; top: 7.595%; bottom: 13.291%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                        <ui:VisualElement style="position: absolute; left: 5.063%; right: 5.063%; top: 3.164%; bottom: 2.532%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement style="display: flex; width: 166px; height: 166px; padding: 10px; flex-direction: column; align-items: flex-start; flex-shrink: 0; border-radius: 16px; border-width: 2px; border-color: #2B2A28; overflow: hidden; background-color: #FFF;">
+                    <ui:VisualElement style="width: 146px; height: 96px; flex-shrink: 0; -unity-background-image-tint-color: #2B2A28; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-b549b88ac4004c417d9fa0e7f288f562-593.svg?fileID=7388822144124034973&amp;guid=ff188e8de7df04e7f933256b5424d0a2&amp;type=3#img-b549b88ac4004c417d9fa0e7f288f562-593&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="flex-grow: 1; flex-shrink: 0; flex-basis: 0px; align-self: stretch; overflow: hidden;" />
+                    <ui:Label text="yesterday&#10;a cat that is also a loaf" class="unity-label" style="flex-shrink: 0; align-self: stretch; color: #8A8784; font-size: 13px; white-space: normal;" />
+                    <ui:VisualElement style="width: 40px; height: 40px; position: absolute; right: 6px; top: 6px; overflow: hidden;">
+                        <ui:VisualElement style="position: absolute; left: 7.5%; right: 7.5%; top: 7.5%; bottom: 7.5%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1mfyjns13f0i2r0dnljc30bgqjdh-1173.png?fileID=2800000&amp;guid=f98d40335f74f4d9b86b93c70fe805d6&amp;type=3#img-1mfyjns13f0i2r0dnljc30bgqjdh-1173&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    </ui:VisualElement>
+                    <ui:VisualElement style="width: 40px; height: 40px; position: absolute; right: 6px; top: 6px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1ee4a616c32e46f205f425db18643216-2477.svg?fileID=7388822144124034973&amp;guid=6d93b86bb9de74bf6a20a1a954fc7ed1&amp;type=3#img-1ee4a616c32e46f205f425db18643216-2477&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                </ui:VisualElement>
+                <ui:VisualElement style="display: flex; width: 166px; height: 166px; padding: 10px; flex-direction: column; align-items: flex-start; flex-shrink: 0; border-radius: 16px; border-width: 2px; border-color: #2B2A28; overflow: hidden; background-color: #FFF;">
+                    <ui:VisualElement style="width: 146px; height: 96px; flex-shrink: 0; -unity-background-image-tint-color: #2B2A28; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-2365909cd865b6717af6d0189afe22ea-410.svg?fileID=7388822144124034973&amp;guid=f5516fa5fff934044a6f4ba0bda8f16a&amp;type=3#img-2365909cd865b6717af6d0189afe22ea-410&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="flex-grow: 1; flex-shrink: 0; flex-basis: 0px; align-self: stretch; overflow: hidden;" />
+                    <ui:Label text="last friday&#10;mountains, badly" class="unity-label" style="flex-shrink: 0; align-self: stretch; color: #8A8784; font-size: 13px; white-space: normal;" />
+                    <ui:VisualElement style="width: 40px; height: 40px; position: absolute; right: 6px; top: 6px; overflow: hidden;">
+                        <ui:VisualElement style="position: absolute; left: 7.5%; right: 7.5%; top: 7.5%; bottom: 7.5%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1mfyjns13f0i2r0dnljc30bgqjdh-1173.png?fileID=2800000&amp;guid=f98d40335f74f4d9b86b93c70fe805d6&amp;type=3#img-1mfyjns13f0i2r0dnljc30bgqjdh-1173&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    </ui:VisualElement>
+                    <ui:VisualElement style="width: 40px; height: 40px; position: absolute; right: 6px; top: 6px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1ee4a616c32e46f205f425db18643216-2477.svg?fileID=7388822144124034973&amp;guid=6d93b86bb9de74bf6a20a1a954fc7ed1&amp;type=3#img-1ee4a616c32e46f205f425db18643216-2477&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement style="flex-grow: 1; flex-shrink: 0; flex-basis: 0px; align-self: stretch; overflow: hidden;" />
+            <ui:VisualElement style="display: flex; height: 60px; justify-content: center; align-items: center; flex-shrink: 0; align-self: stretch; border-radius: 30px; overflow: hidden; background-color: #76B8E1; flex-direction: row;">
+                <ui:Label text="share these" class="unity-label" style="flex-shrink: 0; color: #000; font-size: 22px; white-space: nowrap;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

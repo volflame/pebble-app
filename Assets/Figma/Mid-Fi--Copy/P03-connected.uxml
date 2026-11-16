@@ -1,0 +1,23 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="P03-connected.uss" />
+    <ui:VisualElement class="p03-connected">
+        <ui:VisualElement class="p03-connected__e" />
+        <ui:VisualElement class="p03-connected__e-2">
+            <ui:Label name="text-0" text="3:00" class="unity-label p03-connected__e-3" />
+            <ui:Label name="text-1" text="●●●" class="unity-label p03-connected__e-4" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p03-connected__e-5" />
+        <ui:VisualElement class="p03-connected__e-6" />
+        <ui:VisualElement class="p03-connected__e-7">
+            <ui:VisualElement class="p03-connected__e-8" />
+            <ui:VisualElement class="p03-connected__e-9" />
+            <ui:Label name="text-2" text="connected!" class="unity-label p03-connected__e-10" />
+            <ui:VisualElement class="p03-connected__e-11" />
+            <ui:Label name="text-3" text="your slate is ready whenever you are" class="unity-label p03-connected__e-12" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p03-connected__e-13" />
+        <ui:VisualElement class="p03-connected__e-14">
+            <ui:Label name="text-4" text="take me home" class="unity-label p03-connected__e-15" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

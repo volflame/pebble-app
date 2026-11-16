@@ -1,0 +1,30 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="P08-time-s-up.uss" />
+    <ui:VisualElement class="p08-time-s-up">
+        <ui:VisualElement class="p08-time-s-up__e" />
+        <ui:VisualElement class="p08-time-s-up__e-2">
+            <ui:Label name="text-0" text="3:00" class="unity-label p08-time-s-up__e-3" />
+            <ui:Label name="text-1" text="●●●" class="unity-label p08-time-s-up__e-4" />
+        </ui:VisualElement>
+        <ui:VisualElement class="p08-time-s-up__e-5" />
+        <ui:VisualElement class="p08-time-s-up__e-6" />
+        <ui:Label name="text-2" text="0:00" class="unity-label p08-time-s-up__e-7" />
+        <ui:VisualElement class="p08-time-s-up__e-8" />
+        <ui:Label name="text-3" text="time's up!" class="unity-label p08-time-s-up__e-9" />
+        <ui:VisualElement class="p08-time-s-up__e-10" />
+        <ui:Label name="text-4" text="want a little longer?" class="unity-label p08-time-s-up__e-11" />
+        <ui:VisualElement class="p08-time-s-up__e-12" />
+        <ui:VisualElement class="p08-time-s-up__e-13">
+            <ui:VisualElement class="p08-time-s-up__e-14">
+                <ui:Label name="text-5" text="+ 1 min" class="unity-label p08-time-s-up__e-15" />
+            </ui:VisualElement>
+            <ui:VisualElement class="p08-time-s-up__e-16">
+                <ui:Label name="text-6" text="+ 2 min" class="unity-label p08-time-s-up__e-17" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="p08-time-s-up__e-18" />
+        <ui:VisualElement class="p08-time-s-up__e-19">
+            <ui:Label name="text-7" text="no, I'm done" class="unity-label p08-time-s-up__e-20" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
