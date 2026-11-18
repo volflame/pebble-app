@@ -1,4 +1,0 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
-    <Style src="label--13ax-toss---cat-loaf.uss" />
-    <ui:Label text="13ax toss? (cat loaf)" class="unity-label" style="color: #000; font-size: 40px; white-space: nowrap; flex-shrink: 0;" />
-</ui:UXML>

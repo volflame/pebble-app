@@ -1,0 +1,287 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Pebble.Prototype
+{
+    /// <summary>
+    /// One device screen (phone or slate). Shows its half of each board, forwards taps to its node,
+    /// and applies variables, the timer and hi-fi decorators. On a real device it fills the screen;
+    /// in the Editor it sits in a bezel next to the other device.
+    /// </summary>
+    public sealed class PebbleDeviceView
+    {
+        static readonly Color Ink = new Color32(0x2B, 0x2A, 0x28, 0xFF);
+        static readonly Color Muted = new Color32(0x8A, 0x87, 0x84, 0xFF);
+
+        readonly PebblePrototypePlayer player;
+        public readonly PebbleNode Node;
+        public readonly bool IsPhone;
+        /// <summary>Clip area at Figma size (402x874 phone, 1194x834 slate).</summary>
+        public readonly VisualElement Screen;
+        readonly VisualElement corner;
+        VisualElement layer;
+        BoardView current;
+        readonly List<VisualElement> hotspots = new List<VisualElement>();
+        readonly Dictionary<VisualElement, VisualElement> overlays = new Dictionary<VisualElement, VisualElement>();
+        readonly Dictionary<TextElement, string> timerTexts = new Dictionary<TextElement, string>();
+
+        public Vector2 Size => IsPhone ? Board.PhoneSize : Board.SlateSize;
+        /// <summary>The board currently shown on this device.</summary>
+        public BoardView Current => current;
+
+        /// <summary>
+        /// Figma-style hit testing: only hotspots (and everything inside them) catch taps, every other layer lets
+        /// taps through. Without it, non-interactive layers that Figma draws on top (spacers, fades) swallow taps.
+        /// Off only to measure the difference in the tap audit.
+        /// </summary>
+        public static bool FigmaPicking = true;
+
+        public PebbleDeviceView(PebblePrototypePlayer player, PebbleNode node, bool isPhone, VisualElement parent, bool bezel)
+        {
+            this.player = player;
+            Node = node;
+            IsPhone = isPhone;
+
+            Screen = new VisualElement();
+            Screen.style.width = Size.x;
+            Screen.style.height = Size.y;
+            Screen.style.overflow = Overflow.Hidden;
+            Screen.style.backgroundColor = Color.white;
+            Screen.RegisterCallback<ClickEvent>(_ => player.OnMiss());
+
+            if (bezel)
+            {
+                var column = new VisualElement();
+                column.style.alignItems = Align.Center;
+                var label = new Label(isPhone ? "phone" : "slate");
+                label.style.fontSize = 15f;
+                label.style.color = Muted;
+                label.style.marginBottom = 8f;
+                player.SetUiFont(label);
+                var frame = new VisualElement();
+                var pad = isPhone ? 10f : 12f;
+                frame.style.paddingLeft = pad;
+                frame.style.paddingRight = pad;
+                frame.style.paddingTop = pad;
+                frame.style.paddingBottom = pad;
+                frame.style.backgroundColor = Ink;
+                SetRadius(frame, isPhone ? 54f : 34f);
+                SetRadius(Screen, isPhone ? 44f : 22f);
+                frame.Add(Screen);
+                column.Add(label);
+                column.Add(frame);
+                parent.Add(column);
+                return;
+            }
+
+            // Full-screen device build: scaled to fit by FitInto, with a hidden wizard corner (long-press top right).
+            Screen.style.position = Position.Absolute;
+            Screen.style.transformOrigin = new TransformOrigin(0, 0, 0);
+            parent.Add(Screen);
+            corner = new VisualElement();
+            corner.style.position = Position.Absolute;
+            corner.style.right = 0f;
+            corner.style.top = 0f;
+            corner.style.width = 56f;
+            corner.style.height = 56f;
+            Screen.Add(corner);
+            WireLongPress(corner);
+        }
+
+        /// <summary>Scale the screen to fit the panel, centered (device builds).</summary>
+        public void FitInto(Vector2 area)
+        {
+            if (area.x < 1f || area.y < 1f) return;
+            var s = Mathf.Min(area.x / Size.x, area.y / Size.y);
+            Screen.style.left = (area.x - Size.x * s) * 0.5f;
+            Screen.style.top = (area.y - Size.y * s) * 0.5f;
+            Screen.style.scale = new Scale(new Vector2(s, s));
+        }
+
+        void WireLongPress(VisualElement zone)
+        {
+            var pressed = false;
+            var pointer = PointerId.invalidPointerId;
+            zone.RegisterCallback<PointerDownEvent>(e =>
+            {
+                pressed = true;
+                pointer = e.pointerId;
+                zone.CapturePointer(pointer);
+                zone.schedule.Execute(() =>
+                {
+                    if (!pressed) return;
+                    pressed = false;
+                    if (zone.HasPointerCapture(pointer)) zone.ReleasePointer(pointer);
+                    player.OpenWizard(Node, Screen);
+                }).ExecuteLater(800);
+                e.StopPropagation();
+            });
+            zone.RegisterCallback<PointerUpEvent>(e =>
+            {
+                pressed = false;
+                if (zone.HasPointerCapture(e.pointerId)) zone.ReleasePointer(e.pointerId);
+            });
+            zone.RegisterCallback<PointerCancelEvent>(_ => pressed = false);
+            zone.RegisterCallback<ClickEvent>(e => e.StopPropagation());
+        }
+
+        public void Show(Board next, float fade)
+        {
+            var uxml = player.Screens != null ? player.Screens.Get(next.Key) : null;
+            if (uxml == null)
+            {
+                Debug.LogError($"[pebble] No UXML for board '{next.Key}'. Run Pebble > Build Prototype Scene.");
+                return;
+            }
+
+            var incoming = uxml.Instantiate();
+            var origin = IsPhone ? next.PhoneOrigin : Board.SlateOrigin;
+            incoming.style.position = Position.Absolute;
+            incoming.style.left = -origin.x;
+            incoming.style.top = -origin.y;
+            incoming.style.width = Board.Size.x;
+            incoming.style.height = Board.Size.y;
+
+            var view = new BoardView(next, incoming, IsPhone, Node) { Source = uxml };
+            view.Prefetch(next.AllPaths());
+            foreach (var p in IsPhone ? next.SlateParts : next.PhoneParts)
+            {
+                var e = view.Get(p);
+                if (e != null) e.style.display = DisplayStyle.None;
+            }
+            player.ApplyFonts(view);
+            if (FigmaPicking) PebbleHifi.SetPicking(incoming, false);
+
+            ClearOverlays();
+            hotspots.Clear();
+            timerTexts.Clear();
+            // Decorators first: some taps listen on elements they add.
+            foreach (var d in next.Decorators) d.Attach(view);
+            for (var i = 0; i < next.Taps.Count; i++)
+            {
+                var tap = next.Taps[i];
+                if (!view.IsMine(tap.Path)) continue;
+                var e = view.Resolve(tap);
+                if (e == null)
+                {
+                    Debug.LogWarning($"[pebble] {next.Key}: no element for tap '{tap.Name}'.");
+                    continue;
+                }
+                var index = i;
+                e.RegisterCallback<ClickEvent>(evt =>
+                {
+                    evt.StopPropagation();
+                    if (view == current) Node.Tap(next.Key, index);
+                });
+                hotspots.Add(e);
+                if (FigmaPicking) PebbleHifi.SetPicking(e, true);
+            }
+
+            var previous = layer;
+            layer = incoming;
+            current = view;
+            Apply(next);
+            if (corner != null) Screen.Insert(Screen.IndexOf(corner), incoming);
+            else Screen.Add(incoming);
+
+            if (previous == null || fade <= 0f)
+            {
+                previous?.RemoveFromHierarchy();
+                return;
+            }
+            incoming.style.opacity = 0f;
+            incoming.style.transitionProperty = new List<StylePropertyName> { new StylePropertyName("opacity") };
+            incoming.style.transitionDuration = new List<TimeValue> { new TimeValue(fade, TimeUnit.Second) };
+            incoming.style.transitionTimingFunction = new List<EasingFunction> { new EasingFunction(EasingMode.EaseOut) };
+            EventCallback<GeometryChangedEvent> start = null;
+            start = _ =>
+            {
+                incoming.UnregisterCallback(start);
+                incoming.schedule.Execute(() => incoming.style.opacity = 1f);
+            };
+            incoming.RegisterCallback(start);
+            Screen.schedule.Execute(() => previous.RemoveFromHierarchy()).ExecuteLater((long)(fade * 1000f) + 60);
+        }
+
+        public void Apply(Board b)
+        {
+            if (current == null || current.Board != b) return;
+            foreach (var kv in b.VisibleIf)
+            {
+                if (!current.IsMine(kv.Value)) continue;
+                var e = current.Get(kv.Value);
+                if (e == null) continue;
+                if (kv.Key == "timer3" && e is TextElement label)
+                {
+                    // Figma only built the 3-minute label; the hi-fi fills in the real length or the live countdown.
+                    label.style.display = DisplayStyle.Flex;
+                    label.text = TimerLabel(label, b);
+                    continue;
+                }
+                e.style.display = Node.B(kv.Key) ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+            foreach (var kv in b.TextFrom)
+                if (current.Get(kv.Value) is TextElement te) te.text = Node.S(kv.Key);
+            foreach (var d in b.Decorators) d.Refresh(current);
+            if (player.ShowHotspots) ShowHotspots(true);
+        }
+
+        string TimerLabel(TextElement label, Board b)
+        {
+            if (!timerTexts.TryGetValue(label, out var original))
+            {
+                original = label.text;
+                timerTexts[label] = original;
+            }
+            if (b.LiveTimer) return PebbleHifi.Clock(Node.TimerOn || Node.TimerLeft > 0f ? Node.TimerLeft : Node.TimerDuration());
+            return original.Replace("3:00", PebbleHifi.Clock(Node.TimerDuration()));
+        }
+
+        public void ShowHotspots(bool on)
+        {
+            if (!on)
+            {
+                ClearOverlays();
+                return;
+            }
+            foreach (var e in hotspots)
+            {
+                if (overlays.ContainsKey(e)) continue;
+                var o = new VisualElement { pickingMode = PickingMode.Ignore };
+                o.style.position = Position.Absolute;
+                o.style.left = 0f;
+                o.style.top = 0f;
+                o.style.right = 0f;
+                o.style.bottom = 0f;
+                o.style.backgroundColor = new Color(0.18f, 0.5f, 0.93f, 0.2f);
+                var c = new Color(0.18f, 0.5f, 0.93f, 0.9f);
+                o.style.borderLeftColor = c;
+                o.style.borderRightColor = c;
+                o.style.borderTopColor = c;
+                o.style.borderBottomColor = c;
+                o.style.borderLeftWidth = 2f;
+                o.style.borderRightWidth = 2f;
+                o.style.borderTopWidth = 2f;
+                o.style.borderBottomWidth = 2f;
+                SetRadius(o, 8f);
+                e.Add(o);
+                overlays[e] = o;
+            }
+        }
+
+        void ClearOverlays()
+        {
+            foreach (var o in overlays.Values) o.RemoveFromHierarchy();
+            overlays.Clear();
+        }
+
+        static void SetRadius(VisualElement e, float r)
+        {
+            e.style.borderTopLeftRadius = r;
+            e.style.borderTopRightRadius = r;
+            e.style.borderBottomLeftRadius = r;
+            e.style.borderBottomRightRadius = r;
+        }
+    }
+}

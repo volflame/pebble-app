@@ -1,4 +1,0 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
-    <Style src="label--12s-9.uss" />
-    <ui:Label text="12s.9" class="unity-label" style="color: #000; font-size: 40px; white-space: nowrap; flex-shrink: 0;" />
-</ui:UXML>

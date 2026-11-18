@@ -1,4 +1,0 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
-    <Style src="label--19b-your-pebble-in-garden.uss" />
-    <ui:Label text="19b your pebble in garden" class="unity-label" style="color: #000; font-size: 40px; white-space: nowrap; flex-shrink: 0;" />
-</ui:UXML>
