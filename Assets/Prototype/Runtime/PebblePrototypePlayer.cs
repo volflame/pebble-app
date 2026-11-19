@@ -126,6 +126,7 @@ namespace Pebble.Prototype
         /// <summary>Tear everything down and start again in the saved role.</summary>
         public void Rebuild()
         {
+            PebbleHifi.Screens = screens;
             if (root == null) return;
             Teardown();
             root.Clear();
@@ -168,7 +169,9 @@ namespace Pebble.Prototype
             if (test != 0)
             {
                 PlayerPrefs.DeleteKey(PebbleSelfTest.FlagKey);
-                StartCoroutine(test == PebbleSelfTest.TapAuditFlag ? PebbleSelfTest.TapAudit(this) : PebbleSelfTest.Run(this));
+                StartCoroutine(test == PebbleSelfTest.TapAuditFlag ? PebbleSelfTest.TapAudit(this)
+                    : test == PebbleSelfTest.SnapshotFlag ? PebbleSelfTest.Snapshots(this)
+                    : PebbleSelfTest.Run(this));
             }
 #endif
         }
@@ -323,6 +326,7 @@ namespace Pebble.Prototype
 
         public void ApplyFonts(BoardView view)
         {
+
             if (poetsenOne != null)
             {
                 var body = new StyleFontDefinition(FontDefinition.FromFont(poetsenOne));

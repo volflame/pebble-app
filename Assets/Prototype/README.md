@@ -29,6 +29,10 @@ The chrome buttons do the following:
 
 **Pebble ▸ Run Tap Audit** opens every board on both devices and hit-tests every tap like a finger would, with `paired` off and on. It logs `[pebble] audit ...` lines. Run it after re-importing from Figma: it catches taps that a new layer covers.
 
+**Pebble ▸ Snapshot Screens** renders every board off-screen at 2× Figma size into `Logs/snap/`. **Phone Full Size** and **Slate Full Size** also write each label's position, for comparing with Figma. To limit a run to some boards, put their keys, comma-separated, in `Logs/snap-only.txt`.
+
+A small Game view makes text look thin and blurry: it renders the phone at about half size. Use the snapshots, or make the Game view bigger, to judge fonts.
+
 ## Run it on the iPhone + iPad
 
 1. **File ▸ Build Profiles ▸ iOS ▸ Switch Platform**, then **Build** to a folder. The bundle id is `edu.stanford.cs147.pebble`. Change it if it collides with a teammate's.
@@ -36,7 +40,11 @@ The chrome buttons do the following:
 3. On the iPhone, turn on **Personal Hotspot**. Join that hotspot from the iPad.
 4. Open the app on both devices. Tap **Allow** on the Local Network prompt on each.
 
-The slate connects on its own to the phone at `172.20.10.1:47147`, which is the iPhone hotspot's address.
+The slate connects on its own to the phone at `172.20.10.1:47147`, which is the iPhone hotspot's address. The phone's connect screen then lists it by name.
+
+On iOS 16 and later, apps get a generic device name ("iPad") unless Apple grants them the user-assigned device name entitlement, so a real iPad is listed as "iPad".
+
+Both devices show the system status bar. The player settings that turn it on (along with the bundle id and orientations) are applied before every build.
 
 **Using shared Wi-Fi instead of the hotspot:** read the phone's address from its wizard status line. On the iPad, enter that address under **Wizard ▸ phone address ▸ connect**. Campus Wi-Fi often blocks device-to-device traffic, which is why the hotspot is the default.
 
@@ -55,19 +63,45 @@ To open the wizard on a device, **long-press the top-right corner** of the scree
 - **short timers**: each timer minute becomes 10 s, for demos and tests.
 - **slate paired**: forces the `paired` variable on or off.
 - **phone address / connect** (slate only), **this device is the** (role).
+- **pretend it's tomorrow**: the next finished drawing counts as a new day, so the cairn can grow during one session.
+- **clear drawing days**: empties the milestone history.
 - **jump to screen**: goes to any board.
+
+## Matching the Figma layout
+
+The UI Toolkit importer loses some of Figma's layout. The hi-fi puts it back:
+
+- **Auto-layout spacing**: the importer drops item spacing. 100 Figma frames get their gaps back (`.Gap(...)` in `PebbleFlow.g.cs`). This is what had the home tiles touching.
+- **Text boxes**: UI Toolkit has no line height, and Unity's default label style adds padding and margins. Labels get Figma's text box heights (`.TextHeight(...)`), with no extra spacing (`PebbleRuntimeTheme.tss`). That lines up titles such as "pick a prompt" with the back arrow.
+- **Fonts**: Madimi One for titles, buttons and numbers; PoetsenOne for body text and captions. This follows Figma, and it also covers labels Figma only shows in some states (the paired slate, the 5:00 and 10:00 timers, the other pebbles' prompts).
+
+Measured against Figma, 195 of the 207 labels that keep their Figma text sit within 4 px on both devices. The rest, all within 8 px except one fake status-bar label, are small font-metric differences.
 
 ## Hi-fi behavior on top of Figma (`Runtime/PebbleHifi.cs`)
 
 - **Taps work like in Figma**: only layers with a Figma link catch taps, and every other layer lets taps through to what's underneath. Without this, layers Figma draws on top (the garden's 346×700 spacer, the alert's labels) swallowed taps on the garden pebbles and on "slate & timer" in 01b.
 
-- **Timer**: the 3, 5 and 10 minute timers are real countdowns. They are shown on both devices on the drawing screen and wherever the Figma copy says "3:00".
+- **Status bar**: Figma's fake "3:00 ●●●" row is hidden on the devices so the real status bar shows. In the Editor it shows the real time.
+- **Slates**: the connect screen (02) lists the iPads actually connected to the phone, by name and battery level.
+  - Tapping one turns its card blue; pairing binds the flow to that iPad.
+  - Any other connected iPad stays on "not connected" and its taps are ignored.
+  - Slate settings (22) shows the paired iPad's battery, or "reconnecting…".
+- **Timer**: the 3, 5 and 10 minute timers are real countdowns. The choice on slate settings sets the drawing length, and its knob shows the choice.
+  - The kept drawing's detail says how many minutes it had (the setting plus any added time). They are shown on both devices on the drawing screen and wherever the Figma copy says "3:00".
   - When the timer runs out on 08, both devices move to 09 "time's up".
   - "+1 min" and "+2 min" add time. "done" stops the timer.
 - **Drawing**: on 08 the slate has a real canvas. The six swatches set the ink and undo removes the last stroke.
   - Strokes are stored in canvas-relative units, so the iPad and the phone render the same shape at any size.
 - **Phone preview**: the keep-or-toss and kept screens (10, 14, 14x) show the actual drawing.
 - The Figma pebble tap on 07 clears the canvas and starts the timer.
+- **The pebble you pick** (1–4) is remembered: "nice pick." (06), the flight and the prompt on the slate (07) all show it.
+  - Sending it to the slate is one smooth flight up the phone's rainbow and down the slate's, through the positions of Figma's flipbook frames. Sending the drawing back reverses it.
+  - The flight replaces Figma's stepwise frames, which always showed pebble 1.
+- **Milestones**: the cairn has one stone per day you finished a drawing (kept or skipped). The days are stored on the phone.
+  - The new day's stone falls in from the top and lands; the count updates as it lands.
+  - A tall cairn scrolls; it opens at the bottom, or where today's stone lands.
+  - The count says "day"/"days" and gives the next milestone (5, 10, 20, 30, …).
+  - A second drawing on the same day adds no stone.
 - **My garden**: **keep** (on 10) puts the drawing in the garden. Figma sets `kept` here but never showed it.
   - The drawing appears as a pebble in my garden (13), styled like the Figma pebbles, with the drawing on it.
   - It also appears as the "today" card in the pooled view (13c). That card was hidden in Figma.
@@ -79,8 +113,9 @@ To open the wizard on a device, **long-press the top-right corner** of the scree
 - The prompt is always "draw a muscular butterfly".
 - The garden holds one kept drawing. Keeping another replaces today's pebble. Cat loaf and mountains are sample pebbles, and a toss removes them until **restart**.
 - Pairing is simulated by the Figma flow. The real link is the TCP connection, shown in the wizard status.
-- Smart Animate becomes a cross-fade of the same length. Flipbook sequences (06b/06c sending, 09r send-back, 12s skip) play stepwise.
-- The "chosen pebble" highlight was flattened into one SVG on import, so `chosen1` doesn't change it.
+- Other Smart Animate transitions become cross-fades of the same length. The 12s skip sequence still plays stepwise and always shows pebble 1.
+- The cairn uses Figma's two drawn stones (stone 3 only has a placeholder image in the import), alternated, mirrored and tilted.
+- The pick-a-prompt screen doesn't highlight the pebble you tap; the next screen shows it.
 - Links that can't fire in the Figma board prototype were dropped. "01b connect first ▸ slate & timer" opens board 22b.
 
 ## Files
@@ -88,17 +123,19 @@ To open the wizard on a device, **long-press the top-right corner** of the scree
 | File | What it is |
 |---|---|
 | `Assets/Figma/Mid-Fi--Copy/*.uxml` | Screens imported by the UI Toolkit Connector for Figma. Each UXML is one Figma step frame, with phone and slate side by side. |
-| `Runtime/PebbleFlow.g.cs`, `PebbleNodes.g.cs` | Generated from Figma: 74 boards, 104 taps, 39 timers, variable defaults, visibility and text bindings, and named element paths. |
-| `Runtime/PebbleHifi.cs` | Hi-fi changes applied on top of the generated flow: timer, canvas, drawing preview, my garden, timer choice, Figma-style hit testing. |
+| `Runtime/PebbleFlow.g.cs`, `PebbleNodes.g.cs` | Generated from Figma: 74 boards, 104 taps, 39 timers, variable defaults, visibility and text bindings, fonts, 100 layout gaps, 788 text box heights, and named element paths. |
+| `Runtime/PebbleHifi.cs` | Hi-fi changes applied on top of the generated flow: timer, canvas, drawing preview, my garden, slates, status bar, pebble flight, cairn, Figma layout fixes and hit testing. |
 | `Runtime/PebbleNode.cs` | Flow state for one device (local, host or client): board, variables, strokes, timer. |
 | `Runtime/PebbleNet.cs` | TCP host and client on port 47147, with newline-delimited JSON messages. |
 | `Runtime/PebbleDeviceView.cs` | Renders one device. Uses a bezel in the Editor and fills the screen on device. Holds the wizard long-press corner. |
 | `Runtime/DrawingSurface.cs` | Painter2D stroke canvas. |
 | `Runtime/PebbleWizard.cs` | Operator panel. |
 | `Runtime/PebblePrototypePlayer.cs` | Picks the role, builds the nodes and views, draws the Editor chrome. |
-| `Runtime/PebbleSelfTest.cs` | End-to-end sync test and tap audit (Editor and development builds only). |
+| `Runtime/PebbleSelfTest.cs` | End-to-end sync test, tap audit and screen snapshots (Editor and development builds only). |
 | `Editor/PebblePrototypeBuilder.cs` | The **Pebble** menu: panel settings, screen library, scene, iOS player settings. |
 | `Editor/PebbleIosPostBuild.cs` | Adds `NSLocalNetworkUsageDescription` to Info.plist. |
+| `Editor/PebbleBuildSettings.cs` | Applies the pebble player settings before every build. |
+| `PebbleRuntimeTheme.tss` | Unity's default theme, minus label spacing on the imported boards. |
 | `Fonts/` | Madimi One and PoetsenOne (SIL OFL, from Google Fonts). |
 
 Tap and binding targets are child-index paths into each board UXML (`[0]` is the board frame). **If you re-push frames from Figma, element order can change.** To update the paths, regenerate `PebbleFlow.g.cs` and `PebbleNodes.g.cs` (the generator lives outside the project), or re-check them by hand.

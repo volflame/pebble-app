@@ -35,6 +35,31 @@ namespace Pebble.Prototype
         /// <summary>Pauses Figma's "after delay" auto-advances (tap audit).</summary>
         public bool HoldAfter;
 
+        /// <summary>A slate the phone can see: an iPad connected to it, or the Editor's own slate view.</summary>
+        public sealed class SlateInfo
+        {
+            public string Id;
+            public string Device;
+            /// <summary>0..1, or -1 when unknown.</summary>
+            public float Battery = -1f;
+        }
+
+        /// <summary>Slates connected to this phone, oldest first (host and local only).</summary>
+        public readonly List<SlateInfo> Slates = new List<SlateInfo>();
+        /// <summary>The slate tapped on the connect screen.</summary>
+        public string SelectedSlate { get; private set; }
+        /// <summary>The slate the phone paired with. Other slates stay on "not connected".</summary>
+        public string PairedSlate { get; private set; }
+        /// <summary>Minutes the kept drawing had (the timer setting plus any time added).</summary>
+        public int KeptMinutes { get; private set; } = 3;
+        const string DeviceIdKey = "pebble.deviceid";
+        public const string DaysKey = "pebble.days";
+        /// <summary>Wizard: days to pretend have passed, so the cairn can grow in one session.</summary>
+        public int DayOffset;
+        /// <summary>Tests: pose as another iPad.</summary>
+        public string IdOverride, DeviceOverride;
+        float helloDue;
+
         readonly Dictionary<string, Board> boards;
         float afterDue = -1f;
         Board afterBoard;
@@ -51,6 +76,7 @@ namespace Pebble.Prototype
             Mode = mode;
             Name = name;
             HostAddress = hostAddress;
+            if (mode == Kind.Local) Slates.Add(new SlateInfo { Id = "local", Device = "this computer", Battery = SystemInfo.batteryLevel });
             StartNetwork();
         }
 
@@ -85,17 +111,24 @@ namespace Pebble.Prototype
             Vars.Clear();
             PebbleFlow.InitVariables(Vars);
             Vars["short_timers"] = shortTimers;
+            // Milestones count the days actually drawn (stored on this device), not Figma's sample "2".
+            Vars["days"] = DrawingDays().Count.ToString();
+            Vars["stone_new"] = false;
             Strokes.Clear();
             KeptStrokes.Clear();
+            SelectedSlate = null;
+            PairedSlate = null;
             TimerOn = false;
             TimerLeft = 0f;
-            if (Mode == Kind.Host) Net?.Broadcast(Json(new NetMsg { t = "clear" }));
+            if (Mode == Kind.Host) ToSlates(new NetMsg { t = "clear" });
             Navigate(PebbleFlow.StartBoard, 0f);
         }
 
         public void Tick(float dt, float now)
         {
             Net?.Pump(OnJoined, OnLeft, OnMessage);
+            // A slate re-introduces itself now and then, so the phone sees its battery go down.
+            if (Mode == Kind.Client && Connected && now >= helloDue) SayHello(now);
 
             if (IsAuthority)
             {
@@ -135,7 +168,7 @@ namespace Pebble.Prototype
             {
                 dirty = false;
                 RefreshViews();
-                if (Mode == Kind.Host) Net?.Broadcast(Json(StateMsg()));
+                if (Mode == Kind.Host) PublishState();
             }
         }
 
@@ -153,7 +186,7 @@ namespace Pebble.Prototype
             if (s == null || string.IsNullOrEmpty(s.id) || HasStroke(s.id)) return;
             Strokes.Add(s);
             RefreshViews();
-            if (Mode == Kind.Host) Net?.Broadcast(Json(new NetMsg { t = "stroke", stroke = s }));
+            if (Mode == Kind.Host) ToSlates(new NetMsg { t = "stroke", stroke = s });
             else if (Mode == Kind.Client && Connected) SendToHost(new NetMsg { t = "stroke", stroke = s });
         }
 
@@ -165,7 +198,7 @@ namespace Pebble.Prototype
                 return;
             }
             var id = UndoLast();
-            if (id != null && Mode == Kind.Host) Net?.Broadcast(Json(new NetMsg { t = "undo", id = id }));
+            if (id != null && Mode == Kind.Host) ToSlates(new NetMsg { t = "undo", id = id });
         }
 
         /// <summary>Wizard command: "restart", "jump KEY", "set VAR VALUE", "timer end", "timer add MINUTES".</summary>
@@ -187,13 +220,22 @@ namespace Pebble.Prototype
                     Navigate(parts[1], 0.2f);
                     break;
                 case "set" when parts.Length > 2:
-                    if (bool.TryParse(parts[2], out var flag)) Vars[parts[1]] = flag;
-                    else Vars[parts[1]] = parts[2];
-                    dirty = true;
+                    if (bool.TryParse(parts[2], out var flag)) Set(parts[1], flag);
+                    else Set(parts[1], parts[2]);
                     break;
                 case "timer" when parts.Length > 1 && parts[1] == "end":
                     if (TimerOn) TimerLeft = 0.001f;
                     else if (Board == DrawingBoard) Run(f => f.Go(TimesUpBoard, 0.25f));
+                    break;
+                case "day" when parts.Length > 1 && parts[1] == "next":
+                    DayOffset++;
+                    Debug.Log($"[pebble] pretending it's {DateTime.Now.AddDays(DayOffset):ddd d MMM}: the next drawing adds a stone.");
+                    break;
+                case "day" when parts.Length > 1 && parts[1] == "clear":
+                    PlayerPrefs.DeleteKey(DaysKey);
+                    PlayerPrefs.Save();
+                    Set("days", "0");
+                    Set("stone_new", false);
                     break;
                 case "timer" when parts.Length > 2 && parts[1] == "add" && float.TryParse(parts[2], out var minutes):
                     AddTime(minutes);
@@ -220,7 +262,21 @@ namespace Pebble.Prototype
         {
             Vars[name] = value;
             dirty = true;
+            // Pairing binds the flow to the slate selected on the connect screen.
+            if (name == "paired") PairedSlate = value ? SelectedSlate ?? (Slates.Count > 0 ? Slates[0].Id : null) : null;
         }
+
+        public void SelectSlate(int index)
+        {
+            var id = index >= 0 && index < Slates.Count ? Slates[index].Id : null;
+            if (id != null && id == SelectedSlate) id = null; // tapping the selected slate again unselects it, as in Figma
+            SelectedSlate = id;
+            Set("slate_selected", id != null);
+            Set("slate_unselected", id == null);
+        }
+
+        /// <summary>The paired slate's entry, if it is connected right now.</summary>
+        public SlateInfo PairedSlateInfo => Slates.Find(s => s.Id == PairedSlate);
 
         public void Set(string name, string value)
         {
@@ -264,7 +320,7 @@ namespace Pebble.Prototype
         public void ClearDrawing()
         {
             Strokes.Clear();
-            if (Mode == Kind.Host) Net?.Broadcast(Json(new NetMsg { t = "clear" }));
+            if (Mode == Kind.Host) ToSlates(new NetMsg { t = "clear" });
             dirty = true;
         }
 
@@ -272,6 +328,7 @@ namespace Pebble.Prototype
         {
             KeptStrokes.Clear();
             KeptStrokes.AddRange(Strokes);
+            KeptMinutes = Mathf.Max(1, Mathf.RoundToInt(TimerTotal / (60f * TimerScale())));
             Set("kept", true);
         }
 
@@ -279,6 +336,30 @@ namespace Pebble.Prototype
         {
             KeptStrokes.Clear();
             Set("kept", false);
+        }
+
+        /// <summary>The dates (yyyy-MM-dd) a drawing was finished on, oldest first.</summary>
+        public static List<string> DrawingDays()
+        {
+            var days = new List<string>();
+            foreach (var d in PlayerPrefs.GetString(DaysKey, string.Empty).Split(','))
+                if (d.Length > 0 && !days.Contains(d)) days.Add(d);
+            return days;
+        }
+
+        public void RecordDrawingDay()
+        {
+            var days = DrawingDays();
+            var today = DateTime.Now.AddDays(DayOffset).ToString("yyyy-MM-dd");
+            var added = !days.Contains(today);
+            if (added)
+            {
+                days.Add(today);
+                PlayerPrefs.SetString(DaysKey, string.Join(",", days));
+                PlayerPrefs.Save();
+            }
+            Set("stone_new", added);
+            Set("days", days.Count.ToString());
         }
 
         /// <summary>Length of a drawing session from the 3/5/10 min setting. "short timers" turns minutes into 10 s steps.</summary>
@@ -391,8 +472,75 @@ namespace Pebble.Prototype
             return m;
         }
 
+        /// <summary>True when this connected slate follows the flow: before pairing every slate does, after it only the paired one.</summary>
+        bool Follows(PebbleNet.Peer peer) => PairedSlate == null || peer.Id == null || peer.Id == PairedSlate;
+
+        /// <summary>Host: send the flow to the slates that follow it, and "not connected" to the others.</summary>
+        void PublishState()
+        {
+            if (Net == null) return;
+            var json = Json(StateMsg());
+            string idle = null;
+            foreach (var p in Net.PeerList())
+            {
+                if (Follows(p)) Net.Send(p, json);
+                else Net.Send(p, idle ?? (idle = Json(IdleMsg())));
+            }
+        }
+
+        /// <summary>Host: strokes and the like go to the slates that follow the flow.</summary>
+        void ToSlates(NetMsg m)
+        {
+            if (Net == null) return;
+            var json = Json(m);
+            foreach (var p in Net.PeerList())
+                if (Follows(p)) Net.Send(p, json);
+        }
+
+        NetMsg IdleMsg()
+        {
+            var m = StateMsg();
+            m.board = "01-home--not-connected";
+            m.timerOn = false;
+            for (var i = 0; i < m.keys.Length; i++)
+                if (m.keys[i] == "paired") m.vals[i] = "b:0";
+            return m;
+        }
+
+        static string DeviceId()
+        {
+            var id = PlayerPrefs.GetString(DeviceIdKey, string.Empty);
+            if (id.Length == 0)
+            {
+                id = Guid.NewGuid().ToString("N").Substring(0, 12);
+                PlayerPrefs.SetString(DeviceIdKey, id);
+                PlayerPrefs.Save();
+            }
+            return id;
+        }
+
+        void SayHello(float now)
+        {
+            helloDue = now + 60f;
+            SendToHost(new NetMsg { t = "hello", id = IdOverride ?? DeviceId(), arg = DeviceOverride ?? SystemInfo.deviceName, battery = SystemInfo.batteryLevel });
+        }
+
+        void RebuildSlates()
+        {
+            Slates.Clear();
+            foreach (var p in Net.PeerList())
+                if (p.Id != null) Slates.Add(new SlateInfo { Id = p.Id, Device = p.Device, Battery = p.Battery });
+            if (SelectedSlate != null && Slates.Find(s => s.Id == SelectedSlate) == null) SelectSlate(-1);
+            dirty = true;
+        }
+
         void OnJoined(PebbleNet.Peer peer)
         {
+            if (Mode == Kind.Client)
+            {
+                SayHello(Time.realtimeSinceStartup);
+                return;
+            }
             if (Mode != Kind.Host) return;
             Net.Send(peer, Json(StateMsg()));
             Net.Send(peer, Json(new NetMsg { t = "strokes", strokes = Strokes.ToArray() }));
@@ -401,6 +549,7 @@ namespace Pebble.Prototype
 
         void OnLeft(PebbleNet.Peer peer)
         {
+            if (Mode == Kind.Host) RebuildSlates();
             Debug.Log($"[pebble] {Name}: lost {(Mode == Kind.Host ? "the slate" : "the phone")}.");
             // A slate that loses the phone carries on by itself, so pending timers start again here.
             if (Mode == Kind.Client && CurrentBoard != null) Schedule(CurrentBoard, 0f);
@@ -419,6 +568,17 @@ namespace Pebble.Prototype
 
             if (Mode == Kind.Host)
             {
+                if (m.t == "hello")
+                {
+                    peer.Id = m.id;
+                    peer.Device = string.IsNullOrEmpty(m.arg) ? "iPad" : m.arg;
+                    peer.Battery = m.battery;
+                    RebuildSlates();
+                    if (!Follows(peer)) Net.Send(peer, Json(IdleMsg()));
+                    return;
+                }
+                // A slate that isn't the paired one only watches "not connected".
+                if (!Follows(peer)) return;
                 switch (m.t)
                 {
                     case "tap":

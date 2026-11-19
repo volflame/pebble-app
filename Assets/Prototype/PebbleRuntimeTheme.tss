@@ -1,1 +1,14 @@
 @import url("unity-theme://default");
+
+/* Figma text boxes have no padding or margin; Unity's default label style adds both and pushes each column
+   down a few pixels per label. Scoped to the imported boards so the importer's inline margins still win. */
+.pebble-board .unity-label {
+    margin-left: 0;
+    margin-right: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-left: 0;
+    padding-right: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}

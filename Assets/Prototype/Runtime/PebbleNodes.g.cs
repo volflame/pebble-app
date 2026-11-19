@@ -41,5 +41,21 @@ namespace Pebble.Prototype
         public static readonly int[] Timer10NotConnected = { 0, 0, 9, 2 };
         /// <summary>08-drawing</summary>
         public static readonly int[] DrawPlusTwo = { 0, 0, 0, 11, 1 };
+        /// <summary>15-cairn</summary>
+        public static readonly int[] Cairn15 = { 0, 0, 10 };
+        /// <summary>10c-cairn--today</summary>
+        public static readonly int[] Cairn10c = { 0, 0, 10 };
+        /// <summary>10d-cairn--1--landed</summary>
+        public static readonly int[] Cairn10d = { 0, 0, 10 };
+        /// <summary>12c-cairn--today</summary>
+        public static readonly int[] Cairn12c = { 0, 0, 10 };
+        /// <summary>12d-cairn--1--landed</summary>
+        public static readonly int[] Cairn12d = { 0, 0, 10 };
+        /// <summary>10c-cairn--today</summary>
+        public static readonly int[] Stone1 = { 0, 0, 10, 0 };
+        /// <summary>10c-cairn--today</summary>
+        public static readonly int[] Stone2 = { 0, 0, 10, 1 };
+        /// <summary>10c-cairn--today</summary>
+        public static readonly int[] Stone3 = { 0, 0, 10, 2 };
     }
 }

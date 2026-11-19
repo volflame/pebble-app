@@ -136,6 +136,7 @@ namespace Pebble.Prototype
             }
 
             var incoming = uxml.Instantiate();
+            incoming.AddToClassList("pebble-board"); // PebbleRuntimeTheme.tss strips Unity's default label spacing here
             var origin = IsPhone ? next.PhoneOrigin : Board.SlateOrigin;
             incoming.style.position = Position.Absolute;
             incoming.style.left = -origin.x;
@@ -151,6 +152,8 @@ namespace Pebble.Prototype
                 if (e != null) e.style.display = DisplayStyle.None;
             }
             player.ApplyFonts(view);
+            foreach (var kv in next.TextHeights)
+                if (view.IsMine(kv.Key) && view.Get(kv.Key) is TextElement label) PebbleHifi.SetLineBox(label, kv.Value);
             if (FigmaPicking) PebbleHifi.SetPicking(incoming, false);
 
             ClearOverlays();
@@ -184,6 +187,14 @@ namespace Pebble.Prototype
             Apply(next);
             if (corner != null) Screen.Insert(Screen.IndexOf(corner), incoming);
             else Screen.Add(incoming);
+            // Styles from the imported UXML resolve once the board is in the panel: re-apply what depends on them.
+            EventCallback<GeometryChangedEvent> settle = null;
+            settle = _ =>
+            {
+                incoming.UnregisterCallback(settle);
+                Apply(next);
+            };
+            incoming.RegisterCallback(settle);
 
             if (previous == null || fade <= 0f)
             {
@@ -223,6 +234,9 @@ namespace Pebble.Prototype
             }
             foreach (var kv in b.TextFrom)
                 if (current.Get(kv.Value) is TextElement te) te.text = Node.S(kv.Key);
+            // After visibility: Figma only spaces the children that are showing.
+            foreach (var g in b.Gaps)
+                if (current.IsMine(g.Path)) PebbleHifi.ApplyGap(current.Get(g.Path), g);
             foreach (var d in b.Decorators) d.Refresh(current);
             if (player.ShowHotspots) ShowHotspots(true);
         }

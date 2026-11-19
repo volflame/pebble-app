@@ -87,7 +87,11 @@ namespace Pebble.Prototype
             flow.Add(new Button(() => Send("restart")) { text = "restart" });
             flow.Add(new Button(() => Send("timer end")) { text = "end timer" });
             flow.Add(new Button(() => Send("timer add 1")) { text = "+1 min" });
+            var days = Row();
+            days.Add(new Button(() => Send("day next")) { text = "pretend it's tomorrow" });
+            days.Add(new Button(() => Send("day clear")) { text = "clear drawing days" });
             scroll.Add(flow);
+            scroll.Add(days);
 
             shortTimers = new Toggle("short timers (3 min becomes 30 s)");
             shortTimers.RegisterValueChangedCallback(e => Send("set short_timers " + (e.newValue ? "true" : "false")));

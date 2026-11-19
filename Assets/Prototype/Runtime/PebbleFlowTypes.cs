@@ -22,6 +22,10 @@ namespace Pebble.Prototype
         void KeepDrawing();
         /// <summary>Take the kept drawing out of my garden (clears 'kept').</summary>
         void TossKeptDrawing();
+        /// <summary>Select (or, if already selected, unselect) one of the slates the phone can see.</summary>
+        void SelectSlate(int index);
+        /// <summary>A drawing was finished (kept or skipped): today gets its stone on the cairn.</summary>
+        void RecordDrawingDay();
     }
 
     /// <summary>One tappable layer on a board.</summary>
@@ -38,6 +42,24 @@ namespace Pebble.Prototype
             Name = name;
             Path = path;
             Run = run;
+        }
+    }
+
+    /// <summary>Figma auto-layout spacing between children, which the UI Toolkit importer drops.</summary>
+    public sealed class LayoutGap
+    {
+        public readonly int[] Path;
+        public readonly bool Horizontal;
+        public readonly float Spacing;
+        /// <summary>Spacing between wrapped rows (0 when the frame doesn't wrap).</summary>
+        public readonly float WrapSpacing;
+
+        public LayoutGap(int[] path, bool horizontal, float spacing, float wrapSpacing)
+        {
+            Path = path;
+            Horizontal = horizontal;
+            Spacing = spacing;
+            WrapSpacing = wrapSpacing;
         }
     }
 
@@ -73,6 +95,9 @@ namespace Pebble.Prototype
         public readonly List<KeyValuePair<string, int[]>> TextFrom = new List<KeyValuePair<string, int[]>>();
         public readonly List<int[]> MadimiLabels = new List<int[]>();
         public readonly List<Tap> Taps = new List<Tap>();
+        public readonly List<LayoutGap> Gaps = new List<LayoutGap>();
+        /// <summary>Figma text box heights (Figma line heights; UI Toolkit has no line-height).</summary>
+        public readonly List<KeyValuePair<int[], float>> TextHeights = new List<KeyValuePair<int[], float>>();
         public readonly List<IBoardDecorator> Decorators = new List<IBoardDecorator>();
 
         /// <summary>Labels bound to the timer show the live countdown on this board.</summary>
@@ -102,6 +127,20 @@ namespace Pebble.Prototype
         public Board Text(string variable, int[] path)
         {
             TextFrom.Add(new KeyValuePair<string, int[]>(variable, path));
+            return this;
+        }
+
+        /// <summary>Figma auto-layout item spacing on a frame (and row spacing when it wraps).</summary>
+        public Board Gap(int[] path, bool horizontal, float spacing, float wrapSpacing)
+        {
+            Gaps.Add(new LayoutGap(path, horizontal, spacing, wrapSpacing));
+            return this;
+        }
+
+        /// <summary>Give these labels Figma's text box height, with the text centred in it the way Figma spreads leading.</summary>
+        public Board TextHeight(float height, params int[][] paths)
+        {
+            foreach (var p in paths) TextHeights.Add(new KeyValuePair<int[], float>(p, height));
             return this;
         }
 
@@ -142,6 +181,8 @@ namespace Pebble.Prototype
             foreach (var kv in VisibleIf) yield return kv.Value;
             foreach (var kv in TextFrom) yield return kv.Value;
             foreach (var p in MadimiLabels) yield return p;
+            foreach (var g in Gaps) yield return g.Path;
+            foreach (var kv in TextHeights) yield return kv.Key;
             foreach (var d in Decorators)
                 foreach (var p in d.Paths) yield return p;
         }

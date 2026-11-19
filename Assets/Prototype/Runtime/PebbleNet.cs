@@ -40,6 +40,8 @@ namespace Pebble.Prototype
         public Stroke[] strokes;
         public string id;
         public string arg;
+        /// <summary>Battery level 0..1 in a slate's "hello" (-1 when unknown).</summary>
+        public float battery = -1f;
     }
 
     /// <summary>
@@ -56,7 +58,12 @@ namespace Pebble.Prototype
             internal NetworkStream Stream;
             internal readonly object WriteLock = new object();
             internal volatile bool Open = true;
+            /// <summary>Remote address.</summary>
             public string Name;
+            /// <summary>What a slate reports about itself in its "hello" (main thread only).</summary>
+            public string Id;
+            public string Device;
+            public float Battery = -1f;
         }
 
         enum Kind { Joined, Left, Message }
@@ -220,6 +227,12 @@ namespace Pebble.Prototype
             {
                 Drop(peer);
             }
+        }
+
+        /// <summary>The connected peers, oldest first.</summary>
+        public Peer[] PeerList()
+        {
+            lock (peers) return peers.ToArray();
         }
 
         public void Broadcast(string line)

@@ -98,7 +98,7 @@ namespace Pebble.Prototype.EditorTools
         }
 
         /// <summary>One app for both devices: portrait on iPhone, landscape on iPad, full screen, no status bar.</summary>
-        static void ConfigurePlayer()
+        internal static void ConfigurePlayer()
         {
             var ios = UnityEditor.Build.NamedBuildTarget.iOS;
             var id = PlayerSettings.GetApplicationIdentifier(ios);
@@ -109,7 +109,8 @@ namespace Pebble.Prototype.EditorTools
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
-            PlayerSettings.statusBarHidden = true;
+            // The phone shows the system status bar where Figma drew a fake one (PebbleHifi hides the fake row on device).
+            PlayerSettings.statusBarHidden = false;
             PlayerSettings.runInBackground = true;
             PlayerSettings.iOS.requiresFullScreen = true;
             PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneAndiPad;
@@ -120,6 +121,15 @@ namespace Pebble.Prototype.EditorTools
 
         [MenuItem("Pebble/Run Tap Audit", false, 3)]
         public static void TapAudit() => StartTest(PebbleRole.Both, PebbleSelfTest.TapAuditFlag);
+
+        [MenuItem("Pebble/Snapshot Screens/Both Devices", false, 4)]
+        public static void Snapshots() => StartTest(PebbleRole.Both, PebbleSelfTest.SnapshotFlag);
+
+        [MenuItem("Pebble/Snapshot Screens/Phone Full Size", false, 5)]
+        public static void PhoneSnapshots() => StartTest(PebbleRole.Phone, PebbleSelfTest.SnapshotFlag);
+
+        [MenuItem("Pebble/Snapshot Screens/Slate Full Size", false, 6)]
+        public static void SlateSnapshots() => StartTest(PebbleRole.Slate, PebbleSelfTest.SnapshotFlag);
 
         static void StartTest(PebbleRole role, int flag)
         {
