@@ -49,11 +49,14 @@ namespace Pebble.Prototype
             yield return Until(() => phone.Slates.Count == 2, 4f);
             Check(phone.Slates.Count == 2 && phone.Slates[1].Device == "second iPad", $"a second iPad shows up as a second slate ({phone.Slates.Count})");
 
-            var savedDays = PlayerPrefs.GetString(PebbleNode.DaysKey, string.Empty);
+            var savedStones = PlayerPrefs.HasKey(PebbleNode.StonesKey) ? PlayerPrefs.GetString(PebbleNode.StonesKey) : null;
+            var savedOldDays = PlayerPrefs.HasKey(PebbleNode.OldDaysKey) ? PlayerPrefs.GetString(PebbleNode.OldDaysKey) : null;
             var savedGarden = System.IO.File.Exists(PebbleNode.GardenPath) ? System.IO.File.ReadAllText(PebbleNode.GardenPath) : null;
+            var savedSlates = PlayerPrefs.HasKey(PebbleNode.MySlatesKey) ? PlayerPrefs.GetString(PebbleNode.MySlatesKey) : null;
             phone.Command("restart");
             phone.Command("day clear");
-            Check(phone.Garden.Count == 0 && !phone.B("drawn_today"), "day 0: an empty garden, and today's drawing is open");
+            phone.Command("slates forget");
+            Check(phone.Garden.Count == 0 && phone.S("days") == "0", "start over: an empty garden and no stones");
             phone.Command("set short_timers true");
             yield return Wait(0.6f);
             Check(slate.Board == "00-loading" && slate.B("short_timers"), "restart and variables reach the slate");
@@ -67,7 +70,6 @@ namespace Pebble.Prototype
             var garden = Element(phone, "tile: my garden");
             Check(pick != null && garden != null && pick.worldBound.yMax <= garden.worldBound.yMin,
                 "home puts 'pick a prompt' above the four tiles");
-            Check(FindLabel(phone, l => l.text == "ready") != null, "home shows today's drawing is still waiting ('ready')");
 
             Tap(phone, "tile: pick a prompt", Check);
             yield return Wait(0.5f);
@@ -84,7 +86,20 @@ namespace Pebble.Prototype
             var blue = card != null && card.resolvedStyle.backgroundColor.b > 0.8f && card.resolvedStyle.backgroundColor.r < 0.6f;
             Check(phone.SelectedSlate == phone.Slates[0].Id && blue, "tapping a slate selects it and turns its card blue");
             yield return Shot("connect-selected");
+            // Pairing asks the slate first: a confirmation with the phone's name. "Not now" leaves things as they were.
             Tap(phone, "btn: pair with this slate", Check);
+            yield return Wait(0.6f);
+            Check(phone.Board == "02-connect" && !phone.B("paired") && slate.PairAsked && !second.PairAsked
+                && FindLabel(slate, l => l.text == $"pair with {SystemInfo.deviceName}?") != null,
+                "pairing asks the slate to confirm, showing the phone's name");
+            yield return Shot("pair-prompt");
+            Click(FindNamed(slate, "slate: not now"));
+            yield return Wait(0.6f);
+            Check(!phone.B("paired") && phone.Board == "02-connect" && !slate.PairAsked && FindLabel(phone, l => l.text.Contains("said not now")) != null,
+                "'not now' on the slate leaves the phone unpaired");
+            Tap(phone, "btn: pair with this slate", Check);
+            yield return Until(() => slate.PairAsked, 2f);
+            Click(FindNamed(slate, "slate: pair"));
             yield return Until(() => slate.Board == "03-connected" && second.Board == "01-home--not-connected", 3f);
             Check(slate.Board == "03-connected" && slate.B("paired"), "pairing sets 'paired' on the slate");
             Check(second.Board == "01-home--not-connected" && !second.B("paired") && phone.PairedSlate == phone.Slates[0].Id,
@@ -199,15 +214,15 @@ namespace Pebble.Prototype
             yield return Shot("keep-or-toss");
 
             Tap(phone, "btn: keep", Check);
-            // Milestones: the first day's stone falls onto an empty cairn and the count becomes 1 as it lands.
+            // Milestones: the first drawing's stone falls onto an empty cairn and the count becomes 1 as it lands.
             yield return Until(() => phone.Board == "10d-cairn--1--landed", 4f);
             yield return Wait(0.45f);
             yield return Shot("cairn-drop");
             yield return Wait(0.9f);
-            Check(CairnStones(phone) == 1 && FindLabel(phone, l => l.text == "1") != null && FindLabel(phone, l => l.text == "day of drawing") != null,
-                $"today's stone lands on the cairn and the count reads 1 day ({CairnStones(phone)} stones)");
+            Check(CairnStones(phone) == 1 && FindLabel(phone, l => l.text == "1") != null && FindLabel(phone, l => l.text == "drawing") != null,
+                $"the drawing's stone lands on the cairn and the count reads 1 drawing ({CairnStones(phone)} stones)");
             yield return Until(() => phone.Board == "11-kept" && slate.Board == phone.Board, 8f);
-            Check(phone.Board == "11-kept" && slate.S("days") == "1", $"keep -> cairn -> kept, with the real day count on the slate too ({slate.S("days")})");
+            Check(phone.Board == "11-kept" && slate.S("days") == "1", $"keep -> cairn -> kept, with the real count on the slate too ({slate.S("days")})");
 
             // My garden: the kept drawing is a pebble (no drawing on it) that takes a real, hit-tested tap and opens the
             // drawing, captioned with when it was drawn.
@@ -228,25 +243,34 @@ namespace Pebble.Prototype
                 $"the pebble opens its drawing, captioned with the date and time it was drawn ({caption})");
             yield return Shot("detail");
 
-            // One drawing a day: home says today's is done and won't start another, until "pretend it's tomorrow".
+            // Another drawing the same day: nothing blocks it, and it adds its own stone and pebble.
             phone.Command("jump 04-home");
             yield return Until(() => phone.Board == "04-home", 3f);
             yield return Wait(0.4f);
-            Check(phone.B("drawn_today") && FindLabel(phone, l => l.text == "done for today") != null && FindLabel(phone, l => l.text == "see you tomorrow") != null,
-                "home shows today's drawing is done");
-            Tap(phone, "tile: pick a prompt", Check);
-            yield return Wait(0.5f);
-            Check(phone.Board == "04-home", "with today's drawing done, 'pick a prompt' doesn't start another");
-            yield return Shot("home-done");
-            phone.Command("day next");
-            yield return Wait(0.4f);
-            Check(!phone.B("drawn_today") && FindLabel(phone, l => l.text == "ready") != null, "'pretend it's tomorrow' opens the next day's drawing");
             Tap(phone, "tile: pick a prompt", Check);
             yield return Until(() => phone.Board == "05-pick-a-prompt", 3f);
-            Check(phone.Board == "05-pick-a-prompt", "and 'pick a prompt' works again");
+            Check(phone.Board == "05-pick-a-prompt", "after a drawing, 'pick a prompt' starts another the same day");
+            Tap(phone, "btn: pebble 1", Check);
+            yield return Wait(0.6f);
+            Tap(phone, "btn: send to slate", Check);
+            yield return Until(() => phone.Board == "07-prompt-on-slate" && slate.Board == phone.Board, 10f);
+            Tap(slate, "btn: pebble", Check);
+            yield return Until(() => phone.Board == PebbleNode.DrawingBoard && slate.TimerOn, 3f);
+            Check(!phone.B("extended"), "the new drawing gets its own time extension");
+            foreach (var st in Smiley()) slate.AddStroke(st);
+            yield return Wait(0.3f);
+            Tap(slate, "btn: done!", Check);
+            yield return Until(() => phone.Board == "10-keep-or-toss", 10f);
+            Tap(phone, "btn: keep", Check);
+            yield return Until(() => phone.Board == "10d-cairn--1--landed", 4f);
+            yield return Wait(1.4f);
+            Check(CairnStones(phone) == 2 && FindLabel(phone, l => l.text == "2") != null && FindLabel(phone, l => l.text == "drawings") != null
+                && phone.Garden.Count == 2 && phone.Garden[0].When.Date == phone.Garden[1].When.Date,
+                $"a second drawing the same day adds a second stone and a second pebble ({CairnStones(phone)} stones, {phone.Garden.Count} pebbles)");
+            yield return Shot("cairn-second");
 
-            // Twenty days of keeping: the garden grows to the right and upwards, and opens at the bottom-left.
-            for (var d = 0; d < 19; d++)
+            // Twenty days of keeping: the pebbles grow upwards and scroll over Figma's garden picture, which stays put.
+            for (var d = 0; d < 18; d++)
             {
                 phone.Command("day next");
                 phone.KeepDrawing();
@@ -263,15 +287,22 @@ namespace Pebble.Prototype
             var designs = new HashSet<int>();
             foreach (var g in phone.Garden) designs.Add(g.design);
             Check(ground != null && pebbles == 20 && designs.Count == 2, $"20 drawings make 20 pebbles, in both designs ({pebbles})");
-            Check(ground != null && ground.contentContainer.layout.width > ground.contentViewport.layout.width + 300f
+            Check(ground != null && Mathf.Abs(ground.contentContainer.layout.width - ground.contentViewport.layout.width) < 2f
                 && ground.contentContainer.layout.height > ground.contentViewport.layout.height + 50f,
-                $"the garden outgrows the screen to the right and upwards ({(ground == null ? "none" : ground.contentContainer.layout.size.ToString())})");
-            Check(ground != null && ground.scrollOffset.x < 1f && Mathf.Abs(ground.scrollOffset.y - (ground.contentContainer.layout.height - ground.contentViewport.layout.height)) < 2f,
-                "the garden opens at the bottom-left");
+                $"the garden outgrows the screen upwards only ({(ground == null ? "none" : ground.contentContainer.layout.size.ToString())})");
+            Check(ground != null && Mathf.Abs(ground.scrollOffset.y - (ground.contentContainer.layout.height - ground.contentViewport.layout.height)) < 2f,
+                "the garden opens at the bottom");
             yield return Shot("garden-grown");
+            var gardenParent = ground?.hierarchy.parent;
+            var picture = gardenParent != null && gardenParent.hierarchy.IndexOf(ground) > 0 ? gardenParent.hierarchy[gardenParent.hierarchy.IndexOf(ground) - 1] : null;
+            var firstPebble = FindNamed(phone, "pebble: " + (phone.Garden.Count > 0 ? phone.Garden[0].id : "none"));
+            var pictureY = picture?.worldBound.y ?? 0f;
+            var pebbleY = firstPebble?.worldBound.y ?? 0f;
             if (ground != null) ground.scrollOffset = new Vector2(10000f, 0f);
             yield return Wait(0.3f);
-            Check(ground != null && ground.scrollOffset.x > 300f && ground.scrollOffset.y < 1f, "and scrolls up and to the right");
+            Check(ground != null && picture != null && firstPebble != null && ground.scrollOffset.x < 1f && ground.scrollOffset.y < 1f
+                && firstPebble.worldBound.y > pebbleY + 200f && Mathf.Abs(picture.worldBound.y - pictureY) < 0.5f,
+                "scrolling moves the pebbles up and down only; the garden picture stays put");
             yield return Shot("garden-scrolled");
 
             phone.Command("jump 13c-my-garden--pooled");
@@ -294,8 +325,10 @@ namespace Pebble.Prototype
             yield return Wait(0.5f);
             Check(phone.Garden.Count == 19 && phone.Garden.Find(g => g.id == tossed) == null, "tossing a drawing takes its pebble out of the garden");
 
-            // Slate settings: every slate as a status row with a switch (one at a time; off unpairs), the timer
-            // choice is the real drawing length, and nothing needs a slate to work.
+            // Slate settings: "my slates" lists the slates paired before. A new iPad shows up under "connect a new
+            // slate" (the slate in use doesn't); pairing it asks that iPad and unpairs the first, since only one slate
+            // is in use at a time. A nearby slate in "my slates" pairs again with a tap (after it confirms);
+            // "disconnect" unpairs; and the timer and toggles work without a slate.
             var third = new PebbleNode(others, PebbleNode.Kind.Client, "slate-c", "127.0.0.1") { IdOverride = "test-third-ipad", DeviceOverride = "third iPad" };
             var tickingThird = true;
             player.StartCoroutine(TickWhile(third, () => tickingThird));
@@ -304,19 +337,43 @@ namespace Pebble.Prototype
             phone.Command("jump 22-slate---timer");
             yield return Until(() => phone.Board == "22-slate---timer", 3f);
             yield return Wait(0.5f);
-            Check(FindLabel(phone, l => l.text.StartsWith("in use")) != null && FindLabel(phone, l => l.text == "third iPad") != null
-                && FindLabel(phone, l => l.text.StartsWith("available")) != null,
-                "slate settings lists every slate: the paired one in use, the other available");
+            Check(FindLabel(phone, l => l.text == "my slates") != null && FindLabel(phone, l => l.text.StartsWith("connected")) != null
+                && FindLabel(phone, l => l.text == "third iPad") == null,
+                "'my slates' lists the slate paired before, not a new iPad nearby");
             var timerTitle = FindLabel(phone, l => l.text == "drawing timer");
             Check(timerTitle != null && timerTitle.resolvedStyle.color.r < 0.3f, "slate settings' section titles are black");
-            Check(FindLabel(phone, l => l.text == "connect a new slate") != null, "the bottom button connects a new slate");
+            Check(FindLabel(phone, l => l.text == "disconnect") != null && FindLabel(phone, l => l.text == "connect a new slate") != null,
+                "the slate in use has 'disconnect', and the bottom button connects a new slate");
             yield return Shot("slate-settings");
-            Tap(phone, "row: slate 2", Check);
-            yield return Until(() => phone.PairedSlate == "test-third-ipad", 2f);
-            Check(phone.PairedSlate == "test-third-ipad" && phone.B("paired"), "switching on another slate pairs with it instead");
-            Tap(phone, "row: slate 1", Check);
+            Tap(phone, "btn: connect a new slate", Check);
+            yield return Until(() => phone.Board == "02-connect", 3f);
             yield return Wait(0.4f);
-            Check(phone.PairedSlate == null && !phone.B("paired"), "switching the slate in use off unpairs it");
+            Check(FindLabel(phone, l => l.text.StartsWith("third iPad ·")) != null && FindLabel(phone, l => l.text.StartsWith(SystemInfo.deviceName + " ·")) == null,
+                "'connect a new slate' shows the new iPad, not the slate in use");
+            Tap(phone, "btn: slate card", Check);
+            yield return Wait(0.3f);
+            Tap(phone, "btn: pair with this slate", Check);
+            yield return Until(() => third.PairAsked, 2f);
+            Check(third.PairAsked && !slate.PairAsked, "the new iPad is asked to confirm");
+            third.AnswerPair(true); // the test's extra iPad has no screen; its answer goes over the network the same way
+            yield return Until(() => phone.PairedSlate == "test-third-ipad" && slate.Board == "01-home--not-connected", 3f);
+            Check(phone.PairedSlate == "test-third-ipad" && phone.B("paired") && slate.Board == "01-home--not-connected" && !slate.B("paired"),
+                "only one slate at a time: pairing the new iPad unpairs the first");
+            phone.Command("jump 22-slate---timer");
+            yield return Until(() => phone.Board == "22-slate---timer", 3f);
+            yield return Wait(0.4f);
+            Check(FindLabel(phone, l => l.text == "third iPad") != null && FindLabel(phone, l => l.text.StartsWith("nearby")) != null,
+                "'my slates' now has both, the first one nearby");
+            yield return Shot("slate-settings-two");
+            Tap(phone, "row: slate 2", Check);
+            yield return Until(() => slate.PairAsked, 2f);
+            Check(slate.PairAsked && phone.PairedSlate == "test-third-ipad", "tapping a nearby slate in 'my slates' asks it to confirm (the third iPad stays in use until then)");
+            Click(FindNamed(slate, "slate: pair"));
+            yield return Until(() => phone.PairedSlate == mainSlate, 3f);
+            Check(phone.PairedSlate == mainSlate && phone.B("paired"), "once it confirms, it is the slate in use");
+            Tap(phone, "btn: disconnect slate", Check);
+            yield return Wait(0.4f);
+            Check(phone.PairedSlate == null && !phone.B("paired"), "'disconnect' unpairs the slate in use");
             Tap(phone, "btn: 5 min", Check);
             yield return Wait(0.4f);
             Check(Mathf.Abs(phone.TimerDuration() - 50f) < 0.5f && slate.B("timer5"), $"with no slate paired, choosing 5 min still makes drawings 5 min long (short: {phone.TimerDuration():0} s)");
@@ -326,11 +383,10 @@ namespace Pebble.Prototype
             yield return Shot("slate-settings-unpaired");
             Tap(phone, "switch: daily nudge", Check);
             Tap(phone, "row: slate 1", Check);
-            yield return Wait(0.4f);
-            Check(phone.PairedSlate == mainSlate && phone.B("paired"), "switching the first slate back on pairs with it again");
-            Tap(phone, "btn: connect a new slate", Check);
-            yield return Until(() => phone.Board == "02-connect", 3f);
-            Check(phone.Board == "02-connect", "'connect a new slate' opens the connect screen");
+            yield return Until(() => slate.PairAsked, 2f);
+            Click(FindNamed(slate, "slate: pair"));
+            yield return Until(() => phone.PairedSlate == mainSlate, 3f);
+            Check(phone.PairedSlate == mainSlate && phone.B("paired"), "and it pairs again from 'my slates'");
             tickingThird = false;
             third.Dispose();
             yield return Until(() => phone.Slates.Count == 1, 3f);
@@ -339,13 +395,11 @@ namespace Pebble.Prototype
             Tap(phone, "btn: 3 min", Check);
             yield return Wait(0.2f);
 
-            // A long streak: 13 earlier days, then tomorrow's drawing. The cairn grows taller than the screen and scrolls.
+            // Fourteen earlier drawings, then one more. The cairn grows taller than the screen and scrolls.
             var streak = new List<string>();
-            for (var d = 13; d >= 1; d--) streak.Add(DateTime.Now.AddDays(-d).ToString("yyyy-MM-dd"));
-            streak.Add(DateTime.Now.ToString("yyyy-MM-dd"));
-            PlayerPrefs.SetString(PebbleNode.DaysKey, string.Join(",", streak));
-            phone.Command("day next");
-            phone.RecordDrawingDay();
+            for (var d = 14; d >= 1; d--) streak.Add(DateTime.Now.AddHours(-d).ToString("s", System.Globalization.CultureInfo.InvariantCulture));
+            PlayerPrefs.SetString(PebbleNode.StonesKey, string.Join(",", streak));
+            phone.RecordDrawing();
             phone.Command("jump 10d-cairn--1--landed");
             yield return Until(() => phone.Board == "10d-cairn--1--landed", 3f);
             yield return Wait(0.5f);
@@ -353,7 +407,7 @@ namespace Pebble.Prototype
             yield return Wait(1f);
             var scroll = FindCairn(phone);
             Check(CairnStones(phone) == 15 && scroll != null && scroll.contentContainer.layout.height > scroll.layout.height + 200f && scroll.scrollOffset.y > 0f,
-                $"15 days make a cairn taller than the screen, scrolled to where today's stone lands ({CairnStones(phone)} stones)");
+                $"15 drawings make a cairn taller than the screen, scrolled to where the new stone lands ({CairnStones(phone)} stones)");
             Check(FindLabel(phone, l => l.text == "15") != null && FindLabel(phone, l => l.text.EndsWith("next milestone at 20")) != null, "the count and next milestone follow the stack");
             phone.Command("jump 15-cairn");
             yield return Until(() => phone.Board == "15-cairn", 3f);
@@ -362,7 +416,11 @@ namespace Pebble.Prototype
             Check(scroll != null && Mathf.Abs(scroll.scrollOffset.y - (scroll.contentContainer.layout.height - scroll.layout.height)) < 2f,
                 "milestones opens at the bottom of the cairn and scrolls up");
             yield return Shot("cairn-tall");
-            PlayerPrefs.SetString(PebbleNode.DaysKey, savedDays);
+            if (savedStones != null) PlayerPrefs.SetString(PebbleNode.StonesKey, savedStones);
+            else PlayerPrefs.DeleteKey(PebbleNode.StonesKey);
+            if (savedOldDays != null) PlayerPrefs.SetString(PebbleNode.OldDaysKey, savedOldDays);
+            if (savedSlates != null) PlayerPrefs.SetString(PebbleNode.MySlatesKey, savedSlates);
+            else PlayerPrefs.DeleteKey(PebbleNode.MySlatesKey);
             PlayerPrefs.Save();
             phone.DayOffset = 0;
 

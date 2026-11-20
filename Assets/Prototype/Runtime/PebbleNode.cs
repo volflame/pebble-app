@@ -57,12 +57,13 @@ namespace Pebble.Prototype
         /// <summary>The prompt every drawing gets for now.</summary>
         public const string Prompt = "draw a muscular butterfly";
         const string DeviceIdKey = "pebble.deviceid";
-        public const string DaysKey = "pebble.days";
+        public const string StonesKey = "pebble.stones";
+        public const string OldDaysKey = "pebble.days";
         /// <summary>Wizard: days to pretend have passed, so the cairn can grow in one session.</summary>
         public int DayOffset;
         /// <summary>Tests: pose as another iPad.</summary>
         public string IdOverride, DeviceOverride;
-        float helloDue, todayDue;
+        float helloDue;
 
         readonly Dictionary<string, Board> boards;
         float afterDue = -1f;
@@ -116,11 +117,11 @@ namespace Pebble.Prototype
             Vars.Clear();
             PebbleFlow.InitVariables(Vars);
             Vars["short_timers"] = shortTimers;
-            // Milestones count the days actually drawn (stored on this device), not Figma's sample "2".
-            Vars["days"] = DrawingDays().Count.ToString();
+            // Milestones count the drawings actually finished (stored on this device), not Figma's sample "2".
+            // Figma calls the count "days"; it is one per drawing now.
+            Vars["days"] = Stones().Count.ToString();
             Vars["stone_new"] = false;
-            // One drawing a day: whether today's is done, and whether this drawing already had its one extension.
-            Vars["drawn_today"] = DrewToday;
+            // Whether this drawing already had its one extension.
             Vars["extended"] = false;
             Vars["kept"] = Garden.Count > 0;
             Vars["garden_sel"] = string.Empty;
@@ -128,6 +129,7 @@ namespace Pebble.Prototype
             SelectedSlate = null;
             PairedSlate = null;
             PairedDevice = null;
+            pairNext = null;
             TimerOn = false;
             TimerLeft = 0f;
             if (Mode == Kind.Host) ToSlates(new NetMsg { t = "clear" });
@@ -142,12 +144,6 @@ namespace Pebble.Prototype
 
             if (IsAuthority)
             {
-                // Midnight (or the wizard's pretend day) opens a new day's drawing.
-                if (now >= todayDue)
-                {
-                    todayDue = now + 5f;
-                    UpdateToday();
-                }
                 if (!HoldAfter && afterBoard != null && afterDue >= 0f && now >= afterDue)
                 {
                     var b = afterBoard;
@@ -243,20 +239,24 @@ namespace Pebble.Prototype
                     if (TimerOn) TimerLeft = 0.001f;
                     else if (Board == DrawingBoard) Run(f => f.Go(TimesUpBoard, 0.25f));
                     break;
+                case "slates" when parts.Length > 1 && parts[1] == "forget":
+                    PlayerPrefs.DeleteKey(MySlatesKey);
+                    PlayerPrefs.Save();
+                    dirty = true;
+                    break;
                 case "day" when parts.Length > 1 && parts[1] == "next":
                     DayOffset++;
-                    UpdateToday();
-                    Debug.Log($"[pebble] pretending it's {Now:ddd d MMM}: a new day's drawing is open.");
+                    Debug.Log($"[pebble] pretending it's {Now:ddd d MMM} (new drawings are dated then).");
                     break;
                 case "day" when parts.Length > 1 && parts[1] == "clear":
-                    // Back to day 0: no drawing days, an empty garden, today's drawing open.
-                    PlayerPrefs.DeleteKey(DaysKey);
+                    // Start over: no stones on the cairn, an empty garden.
+                    PlayerPrefs.DeleteKey(StonesKey);
+                    PlayerPrefs.DeleteKey(OldDaysKey);
                     PlayerPrefs.Save();
                     DayOffset = 0;
                     ClearGarden();
                     Set("days", "0");
                     Set("stone_new", false);
-                    UpdateToday();
                     break;
                 case "timer" when parts.Length > 2 && parts[1] == "add" && float.TryParse(parts[2], out var minutes):
                     AddTime(minutes);
@@ -289,39 +289,137 @@ namespace Pebble.Prototype
             PairedDevice = PairedSlate == null ? null : Slates.Find(s => s.Id == PairedSlate)?.Device ?? "slate";
         }
 
-        /// <summary>
-        /// Slate settings' list: the paired slate first (even when it is out of reach), then every other slate
-        /// connected to this phone.
-        /// </summary>
-        public List<SlateInfo> KnownSlates()
+        // ---- Slates: "my slates", pairing with a confirmation on the slate --------------------
+
+        public const string MySlatesKey = "pebble.myslates";
+
+        /// <summary>Slates this phone has paired with before, newest first (like a phone's "My Devices").</summary>
+        public static List<SlateInfo> MySlates()
         {
             var list = new List<SlateInfo>();
-            if (PairedSlate != null)
-                list.Add(PairedSlateInfo ?? new SlateInfo { Id = PairedSlate, Device = PairedDevice ?? "slate" });
-            foreach (var s in Slates)
-                if (s.Id != PairedSlate) list.Add(s);
+            foreach (var line in PlayerPrefs.GetString(MySlatesKey, string.Empty).Split('\n'))
+            {
+                var parts = line.Split('\t');
+                if (parts.Length >= 2 && parts[0].Length > 0 && list.Find(x => x.Id == parts[0]) == null)
+                    list.Add(new SlateInfo { Id = parts[0], Device = parts[1] });
+            }
             return list;
         }
 
-        /// <summary>
-        /// Slate settings' switch on row <paramref name="index"/> of <see cref="KnownSlates"/>: on pairs with that
-        /// slate (one at a time), off unpairs it.
-        /// </summary>
-        public void ToggleSlate(int index)
+        static void RememberSlate(string id, string device)
         {
-            var known = KnownSlates();
-            if (index < 0 || index >= known.Count) return;
-            var id = known[index].Id;
-            var on = id != PairedSlate;
-            SelectedSlate = on ? id : null;
-            Set("slate_selected", on);
-            Set("slate_unselected", !on);
-            Set("paired", on);
+            var list = MySlates();
+            list.RemoveAll(x => x.Id == id);
+            list.Insert(0, new SlateInfo { Id = id, Device = string.IsNullOrEmpty(device) ? "slate" : device });
+            var lines = new List<string>();
+            foreach (var x in list) lines.Add(x.Id + "\t" + x.Device.Replace("\t", " ").Replace("\n", " "));
+            PlayerPrefs.SetString(MySlatesKey, string.Join("\n", lines));
+            PlayerPrefs.Save();
+        }
+
+        public bool IsNearby(string id) => Slates.Exists(x => x.Id == id);
+
+        /// <summary>
+        /// Slate settings' "my slates": the slate in use first, then the others nearby, then the rest; nearby ones
+        /// carry their live name and battery.
+        /// </summary>
+        public List<SlateInfo> MySlatesList()
+        {
+            var mine = MySlates();
+            if (PairedSlate != null && mine.Find(x => x.Id == PairedSlate) == null)
+                mine.Insert(0, new SlateInfo { Id = PairedSlate, Device = PairedDevice ?? "slate" });
+            var list = new List<SlateInfo>();
+            void Take(Func<SlateInfo, bool> which)
+            {
+                foreach (var x in mine)
+                    if (!list.Exists(y => y.Id == x.Id) && which(x)) list.Add(Slates.Find(y => y.Id == x.Id) ?? x);
+            }
+            Take(x => x.Id == PairedSlate);
+            Take(x => IsNearby(x.Id));
+            Take(x => true);
+            return list;
+        }
+
+        /// <summary>The connect screen's slates: every slate nearby except the one in use.</summary>
+        public List<SlateInfo> NewSlates() => Slates.FindAll(x => x.Id != PairedSlate);
+
+        /// <summary>This device's id as a slate.</summary>
+        public string SlateId => Mode == Kind.Local ? "local" : IdOverride ?? DeviceId();
+
+        string pairNext, answered;
+
+        /// <summary>The phone asks a nearby slate to pair; the slate shows a confirmation with the phone's name.</summary>
+        public void RequestPair(string id, string next)
+        {
+            if (string.IsNullOrEmpty(id) || id == PairedSlate || !IsNearby(id)) return;
+            pairNext = next;
+            Set("pair_declined", string.Empty);
+            Set("pair_from", SystemInfo.deviceName);
+            Set("pair_request", id);
+        }
+
+        public void PairSelected(string next) => RequestPair(SelectedSlate, next);
+
+        /// <summary>Slate settings: tap a slate in "my slates" to use it (only one at a time).</summary>
+        public void ChooseSlate(int index)
+        {
+            var list = MySlatesList();
+            if (index < 0 || index >= list.Count) return;
+            RequestPair(list[index].Id, null);
+        }
+
+        public void Disconnect()
+        {
+            SelectedSlate = null;
+            Set("slate_selected", false);
+            Set("slate_unselected", true);
+            Set("paired", false);
+        }
+
+        /// <summary>Slate: the phone is asking this slate to pair, and it hasn't answered yet.</summary>
+        public bool PairAsked
+        {
+            get
+            {
+                var request = S("pair_request");
+                if (request.Length == 0) answered = null;
+                return request.Length > 0 && request == SlateId && answered != request;
+            }
+        }
+
+        /// <summary>Slate: the answer on its confirmation.</summary>
+        public void AnswerPair(bool yes)
+        {
+            answered = S("pair_request");
+            if (Mode == Kind.Client && Connected) SendToHost(new NetMsg { t = "pair", id = SlateId, arg = yes ? "yes" : "no" });
+            else OnPairAnswer(SlateId, yes);
+            RefreshViews();
+        }
+
+        /// <summary>Phone: the slate answered. Yes pairs with it (and unpairs any other); no leaves things as they were.</summary>
+        void OnPairAnswer(string id, bool yes)
+        {
+            if (string.IsNullOrEmpty(id) || id != S("pair_request")) return;
+            Set("pair_request", string.Empty);
+            var next = pairNext;
+            pairNext = null;
+            if (!yes)
+            {
+                Set("pair_declined", id);
+                return;
+            }
+            SelectedSlate = id;
+            Set("slate_selected", true);
+            Set("slate_unselected", false);
+            Set("paired", true);
+            RememberSlate(id, PairedDevice);
+            if (next != null) Go(next, 0.25f);
         }
 
         public void SelectSlate(int index)
         {
-            var id = index >= 0 && index < Slates.Count ? Slates[index].Id : null;
+            var slates = NewSlates();
+            var id = index >= 0 && index < slates.Count ? slates[index].Id : null;
             if (id != null && id == SelectedSlate) id = null; // tapping the selected slate again unselects it, as in Figma
             SelectedSlate = id;
             Set("slate_selected", id != null);
@@ -498,43 +596,39 @@ namespace Pebble.Prototype
             Set("kept", false);
         }
 
-        // ---- One drawing a day --------------------------------------------------------------
+        // ---- Milestones: one stone per drawing finished ------------------------------------
 
-        /// <summary>Now, plus the wizard's pretend days.</summary>
+        /// <summary>Now, plus the wizard's pretend days (drawing dates in the garden).</summary>
         public DateTime Now => DateTime.Now.AddDays(DayOffset);
-        public string Today => Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        /// <summary>Today's drawing is done (kept or tossed); the next one opens tomorrow.</summary>
-        public bool DrewToday => DrawingDays().Contains(Today);
 
-        void UpdateToday()
+        /// <summary>When each drawing was finished (kept or tossed), oldest first: one stone each on the cairn.</summary>
+        public static List<string> Stones()
         {
-            var drew = DrewToday;
-            if (B("drawn_today") != drew) Set("drawn_today", drew);
-        }
-
-        /// <summary>The dates (yyyy-MM-dd) a drawing was finished on, oldest first.</summary>
-        public static List<string> DrawingDays()
-        {
-            var days = new List<string>();
-            foreach (var d in PlayerPrefs.GetString(DaysKey, string.Empty).Split(','))
-                if (d.Length > 0 && !days.Contains(d)) days.Add(d);
-            return days;
-        }
-
-        public void RecordDrawingDay()
-        {
-            var days = DrawingDays();
-            var today = Today;
-            var added = !days.Contains(today);
-            if (added)
+            // Before stones were per drawing they were per day; each of those days becomes a stone.
+            if (!PlayerPrefs.HasKey(StonesKey) && PlayerPrefs.HasKey(OldDaysKey))
             {
-                days.Add(today);
-                PlayerPrefs.SetString(DaysKey, string.Join(",", days));
+                var days = new List<string>();
+                foreach (var d in PlayerPrefs.GetString(OldDaysKey, string.Empty).Split(','))
+                    if (d.Length > 0) days.Add(d + "T12:00:00");
+                PlayerPrefs.SetString(StonesKey, string.Join(",", days));
+                PlayerPrefs.DeleteKey(OldDaysKey);
                 PlayerPrefs.Save();
             }
-            Set("stone_new", added);
-            Set("days", days.Count.ToString());
-            UpdateToday();
+            var stones = new List<string>();
+            foreach (var t in PlayerPrefs.GetString(StonesKey, string.Empty).Split(','))
+                if (t.Length > 0) stones.Add(t);
+            return stones;
+        }
+
+        /// <summary>A drawing was finished (kept or tossed): it adds a stone to the cairn, any number a day.</summary>
+        public void RecordDrawing()
+        {
+            var stones = Stones();
+            stones.Add(Now.ToString("s", CultureInfo.InvariantCulture));
+            PlayerPrefs.SetString(StonesKey, string.Join(",", stones));
+            PlayerPrefs.Save();
+            Set("stone_new", true);
+            Set("days", stones.Count.ToString());
         }
 
         /// <summary>Length of a drawing session from the 3/5/10 min setting. "short timers" turns minutes into 10 s steps.</summary>
@@ -706,6 +800,12 @@ namespace Pebble.Prototype
             foreach (var p in Net.PeerList())
                 if (p.Id != null) Slates.Add(new SlateInfo { Id = p.Id, Device = p.Device, Battery = p.Battery });
             if (SelectedSlate != null && Slates.Find(s => s.Id == SelectedSlate) == null) SelectSlate(-1);
+            // A slate that leaves before answering can't confirm any more.
+            if (S("pair_request").Length > 0 && !IsNearby(S("pair_request")))
+            {
+                Set("pair_request", string.Empty);
+                pairNext = null;
+            }
             dirty = true;
         }
 
@@ -750,6 +850,12 @@ namespace Pebble.Prototype
                     peer.Battery = m.battery;
                     RebuildSlates();
                     if (!Follows(peer)) Net.Send(peer, Json(IdleMsg()));
+                    return;
+                }
+                // Any slate can answer a pairing request, paired or not.
+                if (m.t == "pair")
+                {
+                    OnPairAnswer(peer.Id ?? m.id, m.arg == "yes");
                     return;
                 }
                 // A slate that isn't the paired one only watches "not connected".

@@ -127,6 +127,7 @@ namespace Pebble.Prototype
         public void Rebuild()
         {
             PebbleHifi.Screens = screens;
+            PebbleHifi.Player = this;
             if (root == null) return;
             Teardown();
             root.Clear();

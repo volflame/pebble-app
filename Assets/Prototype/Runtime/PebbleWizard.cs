@@ -88,9 +88,12 @@ namespace Pebble.Prototype
             flow.Add(new Button(() => Send("timer end")) { text = "end timer" });
             flow.Add(new Button(() => Send("timer add 1")) { text = "+1 min" });
             var days = Row();
-            // One drawing a day: "tomorrow" opens the next day's drawing; "day 0" empties the cairn and the garden.
+            // "Tomorrow" dates new drawings a day later (the garden shows them as yesterday, etc.); "start over"
+            // empties the cairn and the garden.
             days.Add(new Button(() => Send("day next")) { text = "pretend it's tomorrow" });
-            days.Add(new Button(() => Send("day clear")) { text = "back to day 0" });
+            days.Add(new Button(() => Send("day clear")) { text = "start over" });
+            // Pairing: forget every slate this phone paired with, as if it were new.
+            days.Add(new Button(() => Send("slates forget")) { text = "forget my slates" });
             scroll.Add(flow);
             scroll.Add(days);
 

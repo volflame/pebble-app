@@ -24,10 +24,14 @@ namespace Pebble.Prototype
         void TossKeptDrawing();
         /// <summary>Select (or, if already selected, unselect) one of the slates the phone can see.</summary>
         void SelectSlate(int index);
-        /// <summary>Slate settings: use (or stop using) the slate on row <paramref name="index"/>.</summary>
-        void ToggleSlate(int index);
-        /// <summary>A drawing was finished (kept or skipped): today gets its stone on the cairn.</summary>
-        void RecordDrawingDay();
+        /// <summary>Connect screen: ask the selected slate to pair (it confirms on the slate), then go to <paramref name="nextBoard"/>.</summary>
+        void PairSelected(string nextBoard);
+        /// <summary>Slate settings: ask the slate on row <paramref name="index"/> of "my slates" to pair, if it is nearby.</summary>
+        void ChooseSlate(int index);
+        /// <summary>Slate settings: stop using the slate in use.</summary>
+        void Disconnect();
+        /// <summary>A drawing was finished (kept or skipped): it adds a stone to the cairn.</summary>
+        void RecordDrawing();
     }
 
     /// <summary>One tappable layer on a board.</summary>
