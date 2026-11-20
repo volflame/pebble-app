@@ -1535,17 +1535,22 @@ namespace Pebble.Prototype
         }
 
         /// <summary>
-        /// Phone 13, my garden: empty at day 0, then one pebble per drawing kept, in a repeating pattern in raked sand.
-        /// Per screen width, rows alternate two pebbles and one; the first screen fills bottom-up, then the garden
-        /// grows to the right and upwards. It scrolls both ways (drag, or mouse-drag in the Editor) and opens at the
-        /// bottom-left. A pebble (one of Figma's two, picked at random per drawing) opens its drawing.
+        /// Phone 13, my garden: empty at day 0, then one pebble per drawing kept. The garden is Figma's garden picture,
+        /// repeated a screen at a time: the first screen is the picture itself, and more screens join to the right
+        /// and above as pebbles need them. Every screen has the same stepping-stone path of six pebble spots on the
+        /// clear sand (Figma's own pebble spots among them), filled from the bottom up. It scrolls both ways (drag,
+        /// or mouse-drag in the Editor) and opens at the bottom-left. A pebble (one of Figma's two, picked at random
+        /// per drawing) opens its drawing.
         /// </summary>
         sealed class GardenDecorator : IBoardDecorator
         {
-            // Figma px, measured from the garden's bottom-left.
-            const float ScreenW = 402f, ScreenH = 874f, Bottom = 156f, RowStep = 125f, HeaderClear = 150f, PebbleScale = 0.86f;
-            const int RowsPerScreen = 5;
-            static readonly float[][] RowX = { new[] { 104f, 298f }, new[] { 201f } }; // pebble centres, even and odd rows
+            // Figma px. A screen of the garden picture, and the pebble spots on it (centres, from its top-left), bottom up.
+            const float ScreenW = 402f, ScreenH = 874f, PebbleScale = 0.86f;
+            static readonly Vector2[] Spots =
+            {
+                new Vector2(285f, 728f), new Vector2(94f, 615f), new Vector2(131f, 487f),
+                new Vector2(290f, 340f), new Vector2(100f, 330f), new Vector2(200f, 215f)
+            };
             static readonly Vector2[] Native = { new Vector2(140f, 79f), new Vector2(150f, 85f) };
             static readonly List<Vector3Int> Order = new List<Vector3Int>();
             static int shells;
@@ -1556,7 +1561,7 @@ namespace Pebble.Prototype
             sealed class State
             {
                 public ScrollView Scroll;
-                public GardenGround Ground;
+                public VisualElement Ground;
                 public Label Hint;
                 public string HintText, Sig;
                 public bool Dragged;
@@ -1578,27 +1583,28 @@ namespace Pebble.Prototype
             }
 
             /// <summary>
-            /// Slot <paramref name="index"/> of the pattern: (screen column, row, place in row). Slots come in square
-            /// "shells" of screens: the first screen, then the screens to its right and above, and so on, each filled
-            /// bottom row first.
+            /// Slot <paramref name="index"/>: (screen column, screen row counted up from the bottom, spot). Screens come
+            /// in square "shells": the first screen, then the one to its right, the one above, the one above-right,
+            /// and so on; each screen's spots fill from the bottom up.
             /// </summary>
             public static Vector3Int Slot(int index)
             {
                 while (Order.Count <= index)
                 {
                     var s = shells++;
-                    for (var r = 0; r < RowsPerScreen * (s + 1); r++)
-                    for (var k = 0; k <= s; k++)
+                    for (var row = 0; row <= s; row++)
+                    for (var column = 0; column <= s; column++)
                     {
-                        if (Mathf.Max(k, r / RowsPerScreen) != s) continue;
-                        for (var i = 0; i < RowX[r % 2].Length; i++) Order.Add(new Vector3Int(k, r, i));
+                        if (Mathf.Max(column, row) != s) continue;
+                        for (var i = 0; i < Spots.Length; i++) Order.Add(new Vector3Int(column, row, i));
                     }
                 }
                 return Order[index];
             }
 
-            /// <summary>A slot's pebble centre, from the garden's bottom-left.</summary>
-            static Vector2 Centre(Vector3Int s) => new Vector2(s.x * ScreenW + RowX[s.y % 2][s.z], Bottom + RowStep * s.y);
+            /// <summary>A slot's pebble centre in a garden <paramref name="height"/> px tall (from its top-left).</summary>
+            static Vector2 Centre(Vector3Int s, float height) =>
+                new Vector2(s.x * ScreenW + Spots[s.z].x, height - (s.y + 1) * ScreenH + Spots[s.z].y);
 
             public void Attach(BoardView v)
             {
@@ -1621,7 +1627,8 @@ namespace Pebble.Prototype
                 s.top = 0f;
                 s.right = 0f;
                 s.bottom = 0f;
-                st.Ground = new GardenGround();
+                st.Ground = new VisualElement();
+                st.Ground.style.flexShrink = 0f;
                 st.Scroll.Add(st.Ground);
                 // In place of Figma's backdrop: behind the header fade, title and buttons.
                 var parent = backdrop.hierarchy.parent;
@@ -1695,26 +1702,42 @@ namespace Pebble.Prototype
                 st.Sig = sig.ToString();
 
                 st.Ground.Clear();
-                st.Ground.Stones.Clear();
-                var maxColumn = 0;
-                var top = 0f;
+                int columns = 1, rows = 1;
                 foreach (var d in garden)
                 {
                     var slot = Slot(d.slot);
-                    maxColumn = Mathf.Max(maxColumn, slot.x);
-                    top = Mathf.Max(top, Centre(slot).y + Native[d.design & 1].y * PebbleScale * 0.5f);
+                    columns = Mathf.Max(columns, slot.x + 1);
+                    rows = Mathf.Max(rows, slot.y + 1);
                 }
-                var width = ScreenW * (maxColumn + 1);
-                var height = Mathf.Max(ScreenH, top + HeaderClear);
+                var width = ScreenW * columns;
+                var height = ScreenH * rows;
                 st.Ground.style.width = width;
                 st.Ground.style.height = height;
+                // Figma's garden picture, a screen at a time, the first screen at the bottom-left.
+                for (var row = 0; row < rows; row++)
+                for (var column = 0; column < columns; column++)
+                {
+                    var tile = CopyOf(v, hide[1]);
+                    if (tile == null) continue;
+                    var ts = tile.style;
+                    ts.display = DisplayStyle.Flex;
+                    ts.position = Position.Absolute;
+                    ts.left = column * ScreenW;
+                    ts.top = height - (row + 1) * ScreenH;
+                    ts.right = StyleKeyword.Auto;
+                    ts.bottom = StyleKeyword.Auto;
+                    ts.width = ScreenW;
+                    ts.height = ScreenH;
+                    SetPicking(tile, false);
+                    st.Ground.Add(tile);
+                }
                 foreach (var d in garden)
                 {
                     var pebble = CopyOf(v, designs[d.design & 1]);
                     if (pebble == null) continue;
                     var size = Native[d.design & 1] * PebbleScale;
-                    var c = Centre(Slot(d.slot));
-                    var r = new Rect(c.x - size.x * 0.5f, height - c.y - size.y * 0.5f, size.x, size.y);
+                    var c = Centre(Slot(d.slot), height);
+                    var r = new Rect(c.x - size.x * 0.5f, c.y - size.y * 0.5f, size.x, size.y);
                     var ps = pebble.style;
                     ps.display = DisplayStyle.Flex;
                     ps.position = Position.Absolute;
@@ -1732,73 +1755,8 @@ namespace Pebble.Prototype
                         if (!st.Dragged) v.Node.OpenDrawing(id);
                     });
                     st.Ground.Add(pebble);
-                    st.Ground.Stones.Add(r);
                 }
-                st.Ground.MarkDirtyRepaint();
                 if (!first) ToBottomLeft(st);
-            }
-        }
-
-        /// <summary>Raked sand: straight rake lines, and rings raked around every pebble.</summary>
-        sealed class GardenGround : VisualElement
-        {
-            static readonly Color Sand = new Color32(228, 209, 139, 255);
-            static readonly Color Ripple = new Color32(249, 231, 151, 255);
-            /// <summary>Pebble rects in this element's px.</summary>
-            public readonly List<Rect> Stones = new List<Rect>();
-
-            public GardenGround()
-            {
-                style.flexShrink = 0f;
-                generateVisualContent += Draw;
-            }
-
-            void Draw(MeshGenerationContext mgc)
-            {
-                var r = contentRect;
-                if (r.width < 1f || r.height < 1f) return;
-                var p = mgc.painter2D;
-                p.fillColor = Sand;
-                p.BeginPath();
-                p.MoveTo(new Vector2(0f, 0f));
-                p.LineTo(new Vector2(r.width, 0f));
-                p.LineTo(new Vector2(r.width, r.height));
-                p.LineTo(new Vector2(0f, r.height));
-                p.ClosePath();
-                p.Fill();
-                p.strokeColor = Ripple;
-                p.lineWidth = 4f;
-                p.BeginPath();
-                for (var y = 11f; y < r.height; y += 22f)
-                {
-                    p.MoveTo(new Vector2(0f, y));
-                    p.LineTo(new Vector2(r.width, y));
-                }
-                p.Stroke();
-                foreach (var s in Stones)
-                {
-                    var c = s.center;
-                    Ellipse(p, c, new Vector2(s.width * 0.5f + 50f, s.height * 0.5f + 42f));
-                    p.Fill();
-                    for (var i = 1; i <= 3; i++)
-                    {
-                        Ellipse(p, c, new Vector2(s.width * 0.5f + 14f * i, s.height * 0.5f + 11f * i));
-                        p.Stroke();
-                    }
-                }
-            }
-
-            static void Ellipse(Painter2D p, Vector2 c, Vector2 radius)
-            {
-                p.BeginPath();
-                for (var i = 0; i < 48; i++)
-                {
-                    var t = i * Mathf.PI * 2f / 48f;
-                    var q = c + new Vector2(Mathf.Cos(t) * radius.x, Mathf.Sin(t) * radius.y);
-                    if (i == 0) p.MoveTo(q);
-                    else p.LineTo(q);
-                }
-                p.ClosePath();
             }
         }
 

@@ -115,7 +115,8 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
   - A second drawing on the same day adds no stone.
 - **My garden** (13) starts empty at day 0. Each drawing you **keep** (on 10) becomes a pebble. The drawings are saved on the phone (`pebble-garden.json` in the app's data folder).
   - Each pebble is one of Figma's two garden pebbles, picked at random (sometimes mirrored). The drawing is not on the pebble.
-  - Pebbles sit in a fixed pattern on raked sand: per screen width, rows alternate two pebbles and one. The first screen fills from the bottom up, then the garden grows to the right and upwards.
+  - The garden is Figma's garden picture. The first screen is the picture itself, and copies join to the right and above as the garden grows: first to the right, then above, then above-right, and so on.
+  - Each screen has the same stepping-stone path of six pebble spots on clear sand, filled from the bottom up. Two of those spots are where Figma put its own pebbles, and none overlap the rocks.
   - The garden scrolls both ways and opens at the bottom-left. On the phone you drag; in the Editor you can mouse-drag or use the trackpad.
   - Tapping a pebble opens its drawing (14). The title is the day it was drawn ("today", "yesterday", a weekday, or a date). The caption gives the date, time of day and minutes, e.g. "thu, nov 19 · 8:47 pm · 4 min".
   - The pooled view (13c) shows the same drawings as cards, newest first, and scrolls.
@@ -124,7 +125,7 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 ## Still Wizard-of-Oz / hard-coded
 
 - The prompt is always "draw a muscular butterfly".
-- Figma's garden background (rocks and basin drawn into one picture) can't extend, so the garden draws its own raked sand in the same colors. Figma's sample pebbles (cat loaf, mountains) are gone.
+- The garden repeats Figma's picture as is, so rocks at its right and bottom edges are cut off where one copy meets the next. Figma's sample pebbles (cat loaf, mountains) are gone.
 - A toss from the garden still plays Figma's skip animation ("skipped! … it still counts").
 - The daily nudge, quiet hours and phone prompt switches only flip; nothing reads them yet.
 - Pairing is simulated by the Figma flow. The real link is the TCP connection, shown in the wizard status.
