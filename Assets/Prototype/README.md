@@ -25,7 +25,7 @@ The chrome buttons do the following:
 - **Hotspots** outlines everything you can tap. A tap that misses flashes them, like in Figma.
 - **Wizard** opens the operator panel.
 
-**Pebble ▸ Run Sync Self-Test** plays the full loop over real TCP and logs `[pebble] selftest ok/FAIL` to the Console. The loop is: connect, pair, prompt, draw (drag and stroke sync, undo), timer runs out, +1 min, +2 min, done, keep, then a disconnect with standalone slate and reconnect. It also walks keep → my garden → today's pebble → drawing detail → pooled view → toss. It saves screenshots to `Logs/selftest-*.png`. Unity has to be the frontmost app while the test runs, or Play mode stalls.
+**Pebble ▸ Run Sync Self-Test** plays the full loop over real TCP and logs `[pebble] selftest ok/FAIL` to the Console. The loop is: connect, pair, prompt, draw (drag and stroke sync, undo), timer runs out, +1 min, +2 min, done, keep, then a disconnect with standalone slate and reconnect. It also walks keep → my garden → today's pebble → drawing detail → pooled view → toss. It also checks the one-extension rule and the once-a-day rule, grows a 20-day garden, and checks that scrolling works both ways. With a second iPad connected, it switches slates, unpairs and re-pairs on slate settings. It saves and restores this machine's cairn days and garden. It saves screenshots to `Logs/selftest-*.png`. Unity has to be the frontmost app while the test runs, or Play mode stalls.
 
 **Pebble ▸ Run Tap Audit** opens every board on both devices and hit-tests every tap like a finger would, with `paired` off and on. It logs `[pebble] audit ...` lines. Run it after re-importing from Figma: it catches taps that a new layer covers.
 
@@ -63,8 +63,8 @@ To open the wizard on a device, **long-press the top-right corner** of the scree
 - **short timers**: each timer minute becomes 10 s, for demos and tests.
 - **slate paired**: forces the `paired` variable on or off.
 - **phone address / connect** (slate only), **this device is the** (role).
-- **pretend it's tomorrow**: the next finished drawing counts as a new day, so the cairn can grow during one session.
-- **clear drawing days**: empties the milestone history.
+- **pretend it's tomorrow**: skips to the next day, which opens a new day's drawing. Use it to test the once-a-day rule and to grow the cairn and garden in one session.
+- **back to day 0**: empties the milestone history and the garden.
 - **jump to screen**: goes to any board.
 
 ## Matching the Figma layout
@@ -82,19 +82,30 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 - **Taps work like in Figma**: only layers with a Figma link catch taps, and every other layer lets taps through to what's underneath. Without this, layers Figma draws on top (the garden's 346×700 spacer, the alert's labels) swallowed taps on the garden pebbles and on "slate & timer" in 01b.
 
 - **Status bar**: Figma's fake "3:00 ●●●" row is hidden on the devices so the real status bar shows. In the Editor it shows the real time.
+- **Home** (01, 01b, 04): "pick a prompt" sits above the four tiles, so the main action comes first.
+- **One drawing a day**: a drawing finished today (kept or tossed) closes today's drawing.
+  - Before that, the "pick a prompt" tile has a "ready" badge that gently pulses.
+  - After that, the tile is dimmed, its badge reads "done for today" and its label reads "see you tomorrow". The footer says a new prompt opens tomorrow, and tapping the tile just shakes it.
+  - The day turns over at midnight, or with the wizard's **pretend it's tomorrow**.
 - **Slates**: the connect screen (02) lists the iPads actually connected to the phone, by name and battery level.
   - Tapping one turns its card blue; pairing binds the flow to that iPad.
   - Any other connected iPad stays on "not connected" and its taps are ignored.
-  - Slate settings (22) shows the paired iPad's battery, or "reconnecting…".
+- **Slate settings** (22, one screen with or without a slate; Figma's greyed-out 22b is folded into it):
+  - "your slates" lists every slate the phone knows: the paired one first, even when out of reach, then every other connected iPad. Each row shows its name, "in use", "available" or "not reachable", and its battery.
+  - Rows are plain status rows, not buttons. The switch on a row uses that slate: one at a time, and switching it off unpairs.
+  - With no slate found, the list says so and the main button is "connect a slate". Otherwise the button reads "connect a new slate". Both open the connect screen (02).
+  - The timer and the daily nudge, quiet hours and phone prompt switches work whether or not a slate is paired. Section titles are black.
 - **Timer**: the 3, 5 and 10 minute timers are real countdowns. The choice on slate settings sets the drawing length, and its knob shows the choice.
   - The kept drawing's detail says how many minutes it had (the setting plus any added time). They are shown on both devices on the drawing screen and wherever the Figma copy says "3:00".
   - When the timer runs out on 08, both devices move to 09 "time's up".
   - "+1 min" and "+2 min" add time. "done" stops the timer.
+  - A drawing gets one extension: one +1 or +2 min, at time's up or from the phone's "+ 2 min" while drawing. After that, the extend buttons are gone and the next time's up only offers "done" ("that was your extra time.").
 - **Drawing**: on 08 the slate has a real canvas. The six swatches set the ink and undo removes the last stroke.
   - Strokes are stored in canvas-relative units, so the iPad and the phone render the same shape at any size.
 - **Phone preview**: the keep-or-toss and kept screens (10, 14, 14x) show the actual drawing.
 - The Figma pebble tap on 07 clears the canvas and starts the timer.
 - **The pebble you pick** (1–4) is remembered: "nice pick." (06), the flight and the prompt on the slate (07) all show it.
+  - On 07 the slate draws the picked pebble itself, because Figma's variants for pebbles 2–4 there are empty placeholders. The prompt text shows for every pebble on 07, 08 and 09; Figma only showed it for pebble 1.
   - Sending it to the slate is one smooth flight up the phone's rainbow and down the slate's, through the positions of Figma's flipbook frames. Sending the drawing back reverses it.
   - The flight replaces Figma's stepwise frames, which always showed pebble 1.
 - **Milestones**: the cairn has one stone per day you finished a drawing (kept or skipped). The days are stored on the phone.
@@ -102,21 +113,25 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
   - A tall cairn scrolls; it opens at the bottom, or where today's stone lands.
   - The count says "day"/"days" and gives the next milestone (5, 10, 20, 30, …).
   - A second drawing on the same day adds no stone.
-- **My garden**: **keep** (on 10) puts the drawing in the garden. Figma sets `kept` here but never showed it.
-  - The drawing appears as a pebble in my garden (13), styled like the Figma pebbles, with the drawing on it.
-  - It also appears as the "today" card in the pooled view (13c). That card was hidden in Figma.
-  - Both open 14 "today", which nothing in Figma linked to. 14 and 14x show the kept drawing.
-  - Confirming a toss removes that pebble, for today's drawing and for cat loaf and mountains alike.
+- **My garden** (13) starts empty at day 0. Each drawing you **keep** (on 10) becomes a pebble. The drawings are saved on the phone (`pebble-garden.json` in the app's data folder).
+  - Each pebble is one of Figma's two garden pebbles, picked at random (sometimes mirrored). The drawing is not on the pebble.
+  - Pebbles sit in a fixed pattern on raked sand: per screen width, rows alternate two pebbles and one. The first screen fills from the bottom up, then the garden grows to the right and upwards.
+  - The garden scrolls both ways and opens at the bottom-left. On the phone you drag; in the Editor you can mouse-drag or use the trackpad.
+  - Tapping a pebble opens its drawing (14). The title is the day it was drawn ("today", "yesterday", a weekday, or a date). The caption gives the date, time of day and minutes, e.g. "thu, nov 19 · 8:47 pm · 4 min".
+  - The pooled view (13c) shows the same drawings as cards, newest first, and scrolls.
+  - **toss it ▸ confirm** removes that drawing's pebble. Its spot stays free for the next drawing kept.
 
 ## Still Wizard-of-Oz / hard-coded
 
 - The prompt is always "draw a muscular butterfly".
-- The garden holds one kept drawing. Keeping another replaces today's pebble. Cat loaf and mountains are sample pebbles, and a toss removes them until **restart**.
+- Figma's garden background (rocks and basin drawn into one picture) can't extend, so the garden draws its own raked sand in the same colors. Figma's sample pebbles (cat loaf, mountains) are gone.
+- A toss from the garden still plays Figma's skip animation ("skipped! … it still counts").
+- The daily nudge, quiet hours and phone prompt switches only flip; nothing reads them yet.
 - Pairing is simulated by the Figma flow. The real link is the TCP connection, shown in the wizard status.
 - Other Smart Animate transitions become cross-fades of the same length. The 12s skip sequence still plays stepwise and always shows pebble 1.
 - The cairn uses Figma's two drawn stones (stone 3 only has a placeholder image in the import), alternated, mirrored and tilted.
 - The pick-a-prompt screen doesn't highlight the pebble you tap; the next screen shows it.
-- Links that can't fire in the Figma board prototype were dropped. "01b connect first ▸ slate & timer" opens board 22b.
+- Links that can't fire in the Figma board prototype were dropped.
 
 ## Files
 

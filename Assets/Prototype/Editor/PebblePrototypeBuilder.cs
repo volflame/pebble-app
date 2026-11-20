@@ -133,7 +133,9 @@ namespace Pebble.Prototype.EditorTools
 
         static void StartTest(PebbleRole role, int flag)
         {
-            PlayerPrefs.SetInt(PebbleSelfTest.PreviousRoleKey, PlayerPrefs.GetInt(PebblePrototypePlayer.RoleKeyName, 0));
+            // Keep the role from before the first of overlapping runs, so a test never leaves the Editor in its test role.
+            if (!PlayerPrefs.HasKey(PebbleSelfTest.PreviousRoleKey))
+                PlayerPrefs.SetInt(PebbleSelfTest.PreviousRoleKey, PlayerPrefs.GetInt(PebblePrototypePlayer.RoleKeyName, 0));
             PlayerPrefs.SetInt(PebblePrototypePlayer.RoleKeyName, (int)role);
             PlayerPrefs.SetInt(PebbleSelfTest.FlagKey, flag);
             PlayerPrefs.Save();
@@ -153,6 +155,7 @@ namespace Pebble.Prototype.EditorTools
         public static void ResetRole()
         {
             PlayerPrefs.DeleteKey("pebble.role");
+            PlayerPrefs.DeleteKey(PebbleSelfTest.PreviousRoleKey);
             PlayerPrefs.DeleteKey("pebble.host");
             Debug.Log("[pebble] Role reset to Auto (both devices side by side in the Editor).");
         }

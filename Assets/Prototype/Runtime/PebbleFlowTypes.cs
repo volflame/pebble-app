@@ -24,6 +24,8 @@ namespace Pebble.Prototype
         void TossKeptDrawing();
         /// <summary>Select (or, if already selected, unselect) one of the slates the phone can see.</summary>
         void SelectSlate(int index);
+        /// <summary>Slate settings: use (or stop using) the slate on row <paramref name="index"/>.</summary>
+        void ToggleSlate(int index);
         /// <summary>A drawing was finished (kept or skipped): today gets its stone on the cairn.</summary>
         void RecordDrawingDay();
     }

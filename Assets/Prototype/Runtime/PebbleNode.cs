@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using UnityEngine;
 
 namespace Pebble.Prototype
@@ -22,8 +24,8 @@ namespace Pebble.Prototype
         public readonly List<PebbleDeviceView> Views = new List<PebbleDeviceView>();
         public readonly Dictionary<string, object> Vars = new Dictionary<string, object>();
         public readonly List<Stroke> Strokes = new List<Stroke>();
-        /// <summary>The drawing kept in my garden (lives on the phone, which owns the garden).</summary>
-        public readonly List<Stroke> KeptStrokes = new List<Stroke>();
+        /// <summary>My garden: every drawing kept, oldest first. Lives on the phone, which owns it, and is saved on it.</summary>
+        public readonly List<KeptDrawing> Garden = new List<KeptDrawing>();
         public PebbleNet Net { get; private set; }
 
         public string Board { get; private set; }
@@ -50,15 +52,17 @@ namespace Pebble.Prototype
         public string SelectedSlate { get; private set; }
         /// <summary>The slate the phone paired with. Other slates stay on "not connected".</summary>
         public string PairedSlate { get; private set; }
-        /// <summary>Minutes the kept drawing had (the timer setting plus any time added).</summary>
-        public int KeptMinutes { get; private set; } = 3;
+        /// <summary>The paired slate's device name, kept for when it is out of reach.</summary>
+        public string PairedDevice { get; private set; }
+        /// <summary>The prompt every drawing gets for now.</summary>
+        public const string Prompt = "draw a muscular butterfly";
         const string DeviceIdKey = "pebble.deviceid";
         public const string DaysKey = "pebble.days";
         /// <summary>Wizard: days to pretend have passed, so the cairn can grow in one session.</summary>
         public int DayOffset;
         /// <summary>Tests: pose as another iPad.</summary>
         public string IdOverride, DeviceOverride;
-        float helloDue;
+        float helloDue, todayDue;
 
         readonly Dictionary<string, Board> boards;
         float afterDue = -1f;
@@ -77,6 +81,7 @@ namespace Pebble.Prototype
             Name = name;
             HostAddress = hostAddress;
             if (mode == Kind.Local) Slates.Add(new SlateInfo { Id = "local", Device = "this computer", Battery = SystemInfo.batteryLevel });
+            if (mode != Kind.Client) LoadGarden();
             StartNetwork();
         }
 
@@ -114,10 +119,15 @@ namespace Pebble.Prototype
             // Milestones count the days actually drawn (stored on this device), not Figma's sample "2".
             Vars["days"] = DrawingDays().Count.ToString();
             Vars["stone_new"] = false;
+            // One drawing a day: whether today's is done, and whether this drawing already had its one extension.
+            Vars["drawn_today"] = DrewToday;
+            Vars["extended"] = false;
+            Vars["kept"] = Garden.Count > 0;
+            Vars["garden_sel"] = string.Empty;
             Strokes.Clear();
-            KeptStrokes.Clear();
             SelectedSlate = null;
             PairedSlate = null;
+            PairedDevice = null;
             TimerOn = false;
             TimerLeft = 0f;
             if (Mode == Kind.Host) ToSlates(new NetMsg { t = "clear" });
@@ -132,6 +142,12 @@ namespace Pebble.Prototype
 
             if (IsAuthority)
             {
+                // Midnight (or the wizard's pretend day) opens a new day's drawing.
+                if (now >= todayDue)
+                {
+                    todayDue = now + 5f;
+                    UpdateToday();
+                }
                 if (!HoldAfter && afterBoard != null && afterDue >= 0f && now >= afterDue)
                 {
                     var b = afterBoard;
@@ -229,13 +245,18 @@ namespace Pebble.Prototype
                     break;
                 case "day" when parts.Length > 1 && parts[1] == "next":
                     DayOffset++;
-                    Debug.Log($"[pebble] pretending it's {DateTime.Now.AddDays(DayOffset):ddd d MMM}: the next drawing adds a stone.");
+                    UpdateToday();
+                    Debug.Log($"[pebble] pretending it's {Now:ddd d MMM}: a new day's drawing is open.");
                     break;
                 case "day" when parts.Length > 1 && parts[1] == "clear":
+                    // Back to day 0: no drawing days, an empty garden, today's drawing open.
                     PlayerPrefs.DeleteKey(DaysKey);
                     PlayerPrefs.Save();
+                    DayOffset = 0;
+                    ClearGarden();
                     Set("days", "0");
                     Set("stone_new", false);
+                    UpdateToday();
                     break;
                 case "timer" when parts.Length > 2 && parts[1] == "add" && float.TryParse(parts[2], out var minutes):
                     AddTime(minutes);
@@ -263,7 +284,39 @@ namespace Pebble.Prototype
             Vars[name] = value;
             dirty = true;
             // Pairing binds the flow to the slate selected on the connect screen.
-            if (name == "paired") PairedSlate = value ? SelectedSlate ?? (Slates.Count > 0 ? Slates[0].Id : null) : null;
+            if (name != "paired") return;
+            PairedSlate = value ? SelectedSlate ?? (Slates.Count > 0 ? Slates[0].Id : null) : null;
+            PairedDevice = PairedSlate == null ? null : Slates.Find(s => s.Id == PairedSlate)?.Device ?? "slate";
+        }
+
+        /// <summary>
+        /// Slate settings' list: the paired slate first (even when it is out of reach), then every other slate
+        /// connected to this phone.
+        /// </summary>
+        public List<SlateInfo> KnownSlates()
+        {
+            var list = new List<SlateInfo>();
+            if (PairedSlate != null)
+                list.Add(PairedSlateInfo ?? new SlateInfo { Id = PairedSlate, Device = PairedDevice ?? "slate" });
+            foreach (var s in Slates)
+                if (s.Id != PairedSlate) list.Add(s);
+            return list;
+        }
+
+        /// <summary>
+        /// Slate settings' switch on row <paramref name="index"/> of <see cref="KnownSlates"/>: on pairs with that
+        /// slate (one at a time), off unpairs it.
+        /// </summary>
+        public void ToggleSlate(int index)
+        {
+            var known = KnownSlates();
+            if (index < 0 || index >= known.Count) return;
+            var id = known[index].Id;
+            var on = id != PairedSlate;
+            SelectedSlate = on ? id : null;
+            Set("slate_selected", on);
+            Set("slate_unselected", !on);
+            Set("paired", on);
         }
 
         public void SelectSlate(int index)
@@ -299,6 +352,7 @@ namespace Pebble.Prototype
             TimerTotal = TimerDuration();
             TimerLeft = TimerTotal;
             TimerOn = true;
+            Set("extended", false);
             dirty = true;
         }
 
@@ -314,6 +368,8 @@ namespace Pebble.Prototype
             TimerLeft = Mathf.Max(0f, TimerLeft) + extra;
             TimerTotal += extra;
             TimerOn = true;
+            // A drawing gets one extension.
+            Set("extended", true);
             dirty = true;
         }
 
@@ -326,16 +382,134 @@ namespace Pebble.Prototype
 
         public void KeepDrawing()
         {
-            KeptStrokes.Clear();
-            KeptStrokes.AddRange(Strokes);
-            KeptMinutes = Mathf.Max(1, Mathf.RoundToInt(TimerTotal / (60f * TimerScale())));
+            var used = new HashSet<int>();
+            foreach (var g in Garden) used.Add(g.slot);
+            var slot = 0;
+            while (used.Contains(slot)) slot++;
+            var d = new KeptDrawing
+            {
+                id = Guid.NewGuid().ToString("N").Substring(0, 10),
+                when = Now.ToString("s", CultureInfo.InvariantCulture),
+                minutes = Mathf.Max(1, Mathf.RoundToInt(TimerTotal / (60f * TimerScale()))),
+                prompt = Prompt,
+                design = random.Next(2),
+                flip = random.Next(2) == 1,
+                slot = slot
+            };
+            d.strokes.AddRange(Strokes);
+            Garden.Add(d);
+            SaveGarden();
+            Set("garden_sel", d.id);
             Set("kept", true);
         }
 
+        /// <summary>Tosses the drawing open on the detail screen out of my garden.</summary>
         public void TossKeptDrawing()
         {
-            KeptStrokes.Clear();
+            var d = SelectedDrawing;
+            if (d != null)
+            {
+                Garden.Remove(d);
+                SaveGarden();
+            }
+            Set("garden_sel", string.Empty);
+            Set("kept", Garden.Count > 0);
+        }
+
+        /// <summary>Opens a garden drawing on the detail screen (14).</summary>
+        public void OpenDrawing(string id)
+        {
+            Set("garden_sel", id);
+            Go("14-drawing-detail", 0.25f);
+        }
+
+        // ---- My garden ----------------------------------------------------------------------
+
+        /// <summary>A drawing kept in my garden.</summary>
+        [Serializable]
+        public sealed class KeptDrawing
+        {
+            public string id;
+            /// <summary>When it was kept: local time, "yyyy-MM-ddTHH:mm:ss" (the wizard's pretend days included).</summary>
+            public string when;
+            /// <summary>Minutes it had: the timer setting plus any time added.</summary>
+            public int minutes;
+            public string prompt;
+            /// <summary>Which of Figma's two garden pebbles it looks like (0 or 1), and whether that is mirrored.</summary>
+            public int design;
+            public bool flip;
+            /// <summary>Its place in the garden's pattern.</summary>
+            public int slot;
+            public List<Stroke> strokes = new List<Stroke>();
+
+            public DateTime When => DateTime.TryParse(when, CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : DateTime.Now;
+        }
+
+        [Serializable]
+        sealed class GardenFile
+        {
+            public List<KeptDrawing> drawings = new List<KeptDrawing>();
+        }
+
+        static readonly List<Stroke> NoStrokes = new List<Stroke>();
+        readonly System.Random random = new System.Random();
+
+        public static string GardenPath => Path.Combine(Application.persistentDataPath, "pebble-garden.json");
+
+        /// <summary>The drawing open on the detail screen, or the newest.</summary>
+        public KeptDrawing SelectedDrawing => Garden.Find(d => d.id == S("garden_sel")) ?? (Garden.Count > 0 ? Garden[Garden.Count - 1] : null);
+
+        public List<Stroke> KeptStrokes => SelectedDrawing?.strokes ?? NoStrokes;
+        public int KeptMinutes => SelectedDrawing?.minutes ?? 3;
+
+        public void LoadGarden()
+        {
+            Garden.Clear();
+            try
+            {
+                if (File.Exists(GardenPath)) Garden.AddRange(JsonUtility.FromJson<GardenFile>(File.ReadAllText(GardenPath))?.drawings ?? new List<KeptDrawing>());
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[pebble] Couldn't read my garden ({e.Message}); starting empty.");
+            }
+            dirty = true;
+        }
+
+        void SaveGarden()
+        {
+            try
+            {
+                var file = new GardenFile();
+                file.drawings.AddRange(Garden);
+                File.WriteAllText(GardenPath, JsonUtility.ToJson(file));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[pebble] Couldn't save my garden: {e.Message}");
+            }
+        }
+
+        public void ClearGarden()
+        {
+            Garden.Clear();
+            SaveGarden();
+            Set("garden_sel", string.Empty);
             Set("kept", false);
+        }
+
+        // ---- One drawing a day --------------------------------------------------------------
+
+        /// <summary>Now, plus the wizard's pretend days.</summary>
+        public DateTime Now => DateTime.Now.AddDays(DayOffset);
+        public string Today => Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        /// <summary>Today's drawing is done (kept or tossed); the next one opens tomorrow.</summary>
+        public bool DrewToday => DrawingDays().Contains(Today);
+
+        void UpdateToday()
+        {
+            var drew = DrewToday;
+            if (B("drawn_today") != drew) Set("drawn_today", drew);
         }
 
         /// <summary>The dates (yyyy-MM-dd) a drawing was finished on, oldest first.</summary>
@@ -350,7 +524,7 @@ namespace Pebble.Prototype
         public void RecordDrawingDay()
         {
             var days = DrawingDays();
-            var today = DateTime.Now.AddDays(DayOffset).ToString("yyyy-MM-dd");
+            var today = Today;
             var added = !days.Contains(today);
             if (added)
             {
@@ -360,6 +534,7 @@ namespace Pebble.Prototype
             }
             Set("stone_new", added);
             Set("days", days.Count.ToString());
+            UpdateToday();
         }
 
         /// <summary>Length of a drawing session from the 3/5/10 min setting. "short timers" turns minutes into 10 s steps.</summary>
