@@ -102,6 +102,12 @@ namespace Pebble.Prototype
             var card = FindLabel(phone, l => l.text.StartsWith(SystemInfo.deviceName + " ·"))?.parent?.parent;
             var blue = card != null && card.resolvedStyle.backgroundColor.b > 0.8f && card.resolvedStyle.backgroundColor.r < 0.6f;
             Check(phone.SelectedSlate == phone.Slates[0].Id && blue, "tapping a slate selects it and turns its card blue");
+            {
+                var other = FindLabel(phone, l => l.text.StartsWith("second iPad ·"));
+                var mine = FindLabel(phone, l => l.text.StartsWith(SystemInfo.deviceName + " ·"));
+                Check(other != null && mine != null && other.resolvedStyle.color.r < 0.25f && mine.resolvedStyle.color.r < 0.25f,
+                    "slate cards' text is black, on the white card and the blue (selected) one");
+            }
             yield return Shot("connect-selected");
             // Pairing asks the slate first: a confirmation with the phone's name. "Not now" leaves things as they were.
             Tap(phone, "btn: pair with this slate", Check);
@@ -134,6 +140,12 @@ namespace Pebble.Prototype
             phone.Command("jump 04-home");
             yield return Until(() => phone.Board == "04-home", 3f);
             yield return Wait(0.3f);
+            {
+                var pill = FindLabel(phone, l => l.text == "slate connected");
+                var tagline = FindLabel(phone, l => l.text == "a few minutes is plenty.");
+                Check(pill != null && tagline != null && pill.resolvedStyle.color.r < 0.25f && tagline.resolvedStyle.color.r < 0.25f,
+                    "the home screen's text is black: the tagline and the 'slate connected' pill");
+            }
             Tap(phone, "btn: slate status", Check);
             yield return Until(() => phone.Board == "22-slate---timer", 3f);
             Check(phone.Board == "22-slate---timer", "the home screen's 'slate connected' pill opens settings");
@@ -518,12 +530,15 @@ namespace Pebble.Prototype
             yield return Wait(0.3f);
             Check(FindLabel(phone, l => l.text == "inbox") == null && FindLabel(phone, l => l.text == "invite someone") != null, "shared gardens has no inbox");
             {
-                var inviteLine = FindLabel(phone, l => l.text == "invite someone to create a shared garden");
+                var none = FindLabel(phone, l => l.text == "no shared gardens");
+                var line = FindLabel(phone, l => l.text.StartsWith("invite someone to start one"));
                 var invite = Element(phone, "btn: invite someone");
-                Check(inviteLine != null && invite != null && inviteLine.worldBound.yMax <= invite.worldBound.yMin + 1f,
-                    "shared gardens says 'invite someone to create a shared garden' above the button");
                 var intro = FindLabel(phone, l => l.text.StartsWith("a garden is shared by two people"));
-                Check(intro != null && intro.resolvedStyle.color.r < 0.25f, "text on the sky-blue page is black, not grey");
+                Check(FindNamed(phone, "pond art") != null && none != null && line != null && invite != null && intro != null
+                      && line.worldBound.yMax <= invite.worldBound.yMin && invite.worldBound.yMin - line.worldBound.yMax < 40f
+                      && intro.resolvedStyle.color.r < 0.25f && line.resolvedStyle.color.r < 0.25f,
+                    "shared gardens sits on the pond garden, black text, 'no shared gardens' just above 'invite someone'");
+                yield return Shot("shared-gardens");
             }
             Tap(phone, "btn: invite someone", Check);
             yield return Until(() => phone.Board == "17-invite", 3f);
@@ -948,9 +963,12 @@ namespace Pebble.Prototype
             for (var t = 0f; t < seconds; t += Time.unscaledDeltaTime) yield return null;
         }
 
+        /// <summary>Waits for a condition, up to <paramref name="timeout"/> real seconds and at least 30 frames, so one
+        /// long frame (Play mode warming up) can't use up the whole wait.</summary>
         static IEnumerator Until(Func<bool> done, float timeout)
         {
-            for (var t = 0f; t < timeout && !done(); t += Time.unscaledDeltaTime) yield return null;
+            var end = Time.realtimeSinceStartup + timeout;
+            for (var frames = 0; !done() && (Time.realtimeSinceStartup < end || frames < 30); frames++) yield return null;
         }
 
         static IEnumerator Shot(string name)

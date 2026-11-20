@@ -295,13 +295,38 @@ namespace Pebble.Prototype
                 nicePick.OnTap("btn: back", header, v => back.Arrow(v), f => f.Go("05-pick-a-prompt", 0.25f));
             }
 
-            // Shared gardens: a line above "invite someone" says what it does.
-            foreach (var key in new[] { "16-shared-gardens", "16b-shared-gardens--list" })
-                boards[key].Decorate(new CaptionAboveDecorator(PathOf(boards[key], "btn: invite someone"), "invite someone to create a shared garden"));
+            // Shared gardens (new mock-up): the pond garden from "garden with Sam" (19) behind the page, black text.
+            // With no gardens yet, "no shared gardens" and its line sit just above "invite someone" (no yellow blob).
+            // The list (16b) gets the same pond, with "invite someone to create a shared garden" above the button.
+            var noGardens = boards["16-shared-gardens"];
+            noGardens.Decorate(new PondDecorator(new[] { 0, 2 }, new[] { 0, 2, 0 }, new[] { new[] { 0, 2, 5 }, new[] { 0, 2, 7, 2 } }));
+            int[] introGap = { 0, 2, 6 }, blob = { 0, 2, 7, 0 }, emptyTitle = { 0, 2, 7, 1 }, emptyLine = { 0, 2, 7, 2 },
+                buttonGap = { 0, 2, 8 }, inboxGap = { 0, 2, 10 };
+            noGardens.Decorate(new TweakDecorator(true, new[] { introGap, blob, emptyTitle, emptyLine, buttonGap, inboxGap }, v =>
+            {
+                if (v.Get(blob) is VisualElement b) b.style.display = DisplayStyle.None;
+                if (v.Get(inboxGap) is VisualElement g) g.style.display = DisplayStyle.None;
+                if (v.Get(introGap) is VisualElement above) above.style.flexGrow = 1f;
+                if (v.Get(buttonGap) is VisualElement below)
+                {
+                    below.style.flexGrow = 0f;
+                    below.style.flexBasis = 20f;
+                }
+                foreach (var path in new[] { emptyTitle, emptyLine })
+                    if (v.Get(path) is Label l) l.style.unityTextAlign = TextAnchor.MiddleCenter;
+            }));
+            var gardenList = boards["16b-shared-gardens--list"];
+            gardenList.Decorate(new PondDecorator(new[] { 0, 0 }, new[] { 0, 0, 0 }, new[] { new[] { 0, 0, 5 } }));
+            int[] listInboxGap = { 0, 0, 10 };
+            gardenList.Decorate(new TweakDecorator(true, new[] { listInboxGap }, v =>
+            {
+                if (v.Get(listInboxGap) is VisualElement g) g.style.display = DisplayStyle.None;
+            }));
+            gardenList.Decorate(new CaptionAboveDecorator(PathOf(gardenList, "btn: invite someone"), "invite someone to create a shared garden"));
 
-            // Last, so it sees the colours every other decorator set: text straight on the light sky-blue page
-            // (#DDF3FC) is black instead of Figma's greys, on the phone and the slate.
-            foreach (var b in boards.Values) b.Decorate(PageInk);
+            // Last, so it sees the colours every other decorator set: grey text is black everywhere (and small white
+            // text on the phone's sky-blue pills and cards), so nothing is hard to read against its background.
+            foreach (var b in boards.Values) b.Decorate(TextInk);
         }
 
         /// <summary>
@@ -376,7 +401,7 @@ namespace Pebble.Prototype
         public static PebblePrototypePlayer Player;
         static readonly PairPromptDecorator PairPrompt = new PairPromptDecorator();
         static readonly SlateCentreDecorator SlateCentre = new SlateCentreDecorator();
-        static readonly PageInkDecorator PageInk = new PageInkDecorator();
+        static readonly TextInkDecorator TextInk = new TextInkDecorator();
 
         const float PhoneFlight = 1.3f;
         const float SlateFlight = 1.5f;
@@ -857,18 +882,14 @@ namespace Pebble.Prototype
         }
 
         /// <summary>
-        /// Phone 02: one Figma slate card per slate actually connected to the phone (named by the iPad), the
-        /// selected card in blue. With no slate around it says so instead.
+        /// Readable text (a heuristic-evaluation fix): Figma's grey text is black wherever it sits, phone or slate, unless
+        /// the background behind it is dark. On the phone, small white text on the sky-blue accent (the home screen's
+        /// "slate connected" pill, the selected slate card, the small "connect" / "invite" pills) is black too, like
+        /// Figma's big accent buttons. Runs after layout and after every refresh (it is the last decorator), so text
+        /// other decorators colour is caught too. Dimmed states use opacity, so they stay dimmed.
         /// </summary>
-        /// <summary>
-        /// Text straight on the light sky-blue page (#DDF3FC), phone or slate, is black instead of Figma's greys. Text on
-        /// cards, buttons and other backgrounds keeps its colour. Runs after layout (the page colour comes from USS)
-        /// and after every refresh, so labels other decorators recolour are caught too.
-        /// </summary>
-        sealed class PageInkDecorator : IBoardDecorator
+        sealed class TextInkDecorator : IBoardDecorator
         {
-            static readonly Color Page = new Color32(0xDD, 0xF3, 0xFC, 0xFF);
-
             public IEnumerable<int[]> Paths
             {
                 get { yield break; }
@@ -878,39 +899,50 @@ namespace Pebble.Prototype
             {
                 foreach (var part in v.IsPhone ? v.Board.PhoneParts : v.Board.SlateParts)
                     if (v.Get(part) is VisualElement root)
-                        root.RegisterCallback<GeometryChangedEvent>(_ => Ink(root));
+                    {
+                        var phone = v.IsPhone;
+                        root.RegisterCallback<GeometryChangedEvent>(_ => Ink(root, phone));
+                    }
             }
 
             public void Refresh(BoardView v)
             {
                 foreach (var part in v.IsPhone ? v.Board.PhoneParts : v.Board.SlateParts)
-                    if (v.Get(part) is VisualElement root) Ink(root);
+                    if (v.Get(part) is VisualElement root) Ink(root, v.IsPhone);
             }
 
-            static void Ink(VisualElement root)
+            static void Ink(VisualElement root, bool phone)
             {
                 root.Query<Label>().ForEach(l =>
                 {
                     var c = l.style.color.keyword == StyleKeyword.Undefined ? l.style.color.value : l.resolvedStyle.color;
-                    if (!Grey(c) || !OnPage(l, root)) return;
-                    l.style.color = new Color(InkColor.r, InkColor.g, InkColor.b, c.a);
+                    var bg = Behind(l, root);
+                    var black = Grey(c) ? !(bg.HasValue && Luma(bg.Value) < 0.35f)
+                        : phone && White(c) && bg.HasValue && SkyBlue(bg.Value) && l.resolvedStyle.fontSize < 30f;
+                    if (black) l.style.color = new Color(InkColor.r, InkColor.g, InkColor.b, c.a);
                 });
             }
 
             static bool Grey(Color c) =>
-                c.a > 0.2f && c.r > 0.3f && c.r < 0.75f && Mathf.Abs(c.r - c.g) < 0.06f && Mathf.Abs(c.r - c.b) < 0.08f;
+                c.a > 0.2f && c.r > 0.3f && c.r < 0.82f && Mathf.Abs(c.r - c.g) < 0.06f && Mathf.Abs(c.r - c.b) < 0.08f;
 
-            /// <summary>True when the first background behind the label is the sky-blue page itself.</summary>
-            static bool OnPage(VisualElement l, VisualElement root)
+            static bool White(Color c) => c.a > 0.2f && c.r > 0.95f && c.g > 0.95f && c.b > 0.95f;
+
+            /// <summary>The accent blues (#76B8E1 and the darker #58B2DC).</summary>
+            static bool SkyBlue(Color c) => c.b > 0.8f && c.r > 0.3f && c.r < 0.55f && c.g > 0.65f && c.g < 0.8f;
+
+            static float Luma(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+
+            /// <summary>The first solid background behind the label, if any up to the device root.</summary>
+            static Color? Behind(VisualElement l, VisualElement root)
             {
                 for (var p = l.hierarchy.parent; p != null; p = p.hierarchy.parent)
                 {
                     var bg = p.resolvedStyle.backgroundColor;
-                    if (bg.a > 0.3f)
-                        return Mathf.Abs(bg.r - Page.r) < 0.03f && Mathf.Abs(bg.g - Page.g) < 0.03f && Mathf.Abs(bg.b - Page.b) < 0.03f;
+                    if (bg.a > 0.3f) return bg;
                     if (p == root) break;
                 }
-                return false;
+                return null;
             }
         }
 
@@ -1017,6 +1049,59 @@ namespace Pebble.Prototype
                 // Other screens have a 24 px gap between the status bar and the header; this one had none.
                 row.style.marginTop = 24f;
                 v.Data[this] = arrow;
+            }
+
+            public void Refresh(BoardView v) { }
+        }
+
+        /// <summary>
+        /// The pond garden from "garden with Sam" (19: its full-page picture and the light band at the top) behind a
+        /// page, on 19's grass green, in place of the page's own top band. The given labels turn black.
+        /// </summary>
+        sealed class PondDecorator : IBoardDecorator
+        {
+            static readonly Color Grass = new Color32(0xB5, 0xC8, 0x6A, 0xFF);
+            readonly int[] page, ownTop;
+            readonly int[][] ink;
+
+            public PondDecorator(int[] page, int[] ownTop, int[][] ink)
+            {
+                this.page = page;
+                this.ownTop = ownTop;
+                this.ink = ink;
+            }
+
+            public IEnumerable<int[]> Paths
+            {
+                get
+                {
+                    yield return page;
+                    yield return ownTop;
+                    foreach (var p in ink) yield return p;
+                }
+            }
+
+            public void Attach(BoardView v)
+            {
+                if (!v.IsPhone || !(v.Get(page) is VisualElement host)) return;
+                var source = Screens != null ? Screens.Get("19-garden-with-Sam") : null;
+                if (source == null) return;
+                var tree = source.Instantiate();
+                var art = Board.Resolve(tree, new[] { 0, 0, 1 });
+                var band = Board.Resolve(tree, new[] { 0, 0, 2 });
+                if (art == null || band == null) return;
+                art.RemoveFromHierarchy();
+                band.RemoveFromHierarchy();
+                art.name = "pond art";
+                band.name = "pond band";
+                SetPicking(art, false);
+                SetPicking(band, false);
+                host.style.backgroundColor = Grass;
+                if (v.Get(ownTop) is VisualElement top) top.style.display = DisplayStyle.None;
+                host.hierarchy.Insert(0, band);
+                host.hierarchy.Insert(0, art);
+                foreach (var p in ink)
+                    if (v.Get(p) is Label l) l.style.color = InkColor;
             }
 
             public void Refresh(BoardView v) { }
@@ -1181,6 +1266,10 @@ namespace Pebble.Prototype
             }
         }
 
+        /// <summary>
+        /// Phone 02: one Figma slate card per slate actually connected to the phone (named by the iPad), the
+        /// selected card in blue. With no slate around it says so instead.
+        /// </summary>
         sealed class SlateListDecorator : IBoardDecorator
         {
             static readonly Color Muted = new Color32(0x8A, 0x87, 0x84, 0xFF);

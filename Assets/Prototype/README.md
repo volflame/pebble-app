@@ -85,10 +85,10 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 - **Status bar**: Figma's fake "3:00 ●●●" row is hidden on the devices so the real status bar shows. In the Editor it shows the real time.
 - **Home** (01, 01b, 04): "pick a prompt" sits above the four tiles, so the main action comes first.
 - **Milestones** (15, 10c/10d, 12c/12d): the count bubble at the bottom is centred on its own width (Figma's fixed offset assumed the shorter "per day" text).
-- **Text colour**: text straight on the light sky-blue page (#DDF3FC), phone or slate, is black instead of Figma's greys. Text on cards, buttons and other backgrounds keeps its colour.
+- **Text colour** (heuristic-evaluation fix): Figma's grey text is black everywhere, phone and slate, unless its background is dark. On the phone, small white text on the sky-blue accent (the home screen's "slate connected" pill, the selected slate card, the small "connect" and "invite" pills) is black too, like Figma's big accent buttons. Dimmed states use opacity, so they still read as dimmed.
 - **Nice pick** (06): a back arrow before "nice pick." goes back to pick a prompt.
 - **Keep or toss** (10): both buttons ask first, in the garden's confirmation panel: "keep this pebble?" or "toss this pebble?". The back arrow (or a tap outside) cancels; the check goes ahead.
-- **Shared gardens** (16, 16b): "invite someone to create a shared garden" sits above the "invite someone" button.
+- **Shared gardens** (16, 16b): the pond garden from "garden with Sam" (19) is the background, with black text. With no gardens yet, "no shared gardens" and its line sit just above "invite someone" (Figma's yellow blob is hidden). The list (16b) says "invite someone to create a shared garden" above the button.
 - **Pick a prompt** (05): the four pebbles zig-zag down the screen (left, right, left, right) to the footer, which reads "there is no wrong pebble."
 - **Slates**: the connect screen (02) lists the iPads nearby (connected to the phone over the network) by name and battery level. The slate already in use isn't listed.
   - A two-step guide sits above the slate cards: 1. wake your slate (tap its screen; it then shows up in the list), 2. pick it, tap "pair with this slate", then "pair" on the slate. The step to do now is blue, the other dimmed.
