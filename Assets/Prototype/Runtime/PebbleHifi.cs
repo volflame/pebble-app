@@ -31,15 +31,27 @@ namespace Pebble.Prototype
             drawing.LiveTimer = true;
             drawing.Decorate(new CanvasDecorator());
             Before(boards, PebbleNode.DrawingBoard, "btn: done early", f => f.StopTimer());
-            // Figma drew a "+ 2 min" button on the phone's drawing screen but never wired it.
-            drawing.OnTap("btn: + 2 min", PebbleNodes.DrawPlusTwo, f =>
-            {
-                if (!f.B("extended")) f.AddTime(2f);
-            });
             Before(boards, PebbleNode.DrawingBoard, "btn: done!", f => f.StopTimer());
+            // The phone's drawing screen: the countdown (and prompt) centred, and only "done early" (Figma's "+ 2 min"
+            // goes; time is added at time's up).
+            int[] phoneTimer = { 0, 0, 0, 7 }, phonePrompt = { 0, 0, 0, 9 }, doneEarly = PathOf(drawing, "btn: done early");
+            Unbind(drawing, "chosen1", new[] { 0, 0, 0, 9, 0 });
+            drawing.Decorate(new TweakDecorator(true, new[] { phoneTimer, Append(phoneTimer, 0), phonePrompt, Append(phonePrompt, 0), doneEarly, PebbleNodes.DrawPlusTwo }, v =>
+            {
+                foreach (var box in new[] { phoneTimer, phonePrompt })
+                {
+                    if (v.Get(box) is VisualElement b) b.style.alignSelf = Align.Stretch;
+                    if (v.Get(Append(box, 0)) is TextElement t)
+                    {
+                        t.style.alignSelf = Align.Stretch;
+                        t.style.unityTextAlign = TextAnchor.MiddleCenter;
+                    }
+                }
+                if (v.Get(PebbleNodes.DrawPlusTwo) is VisualElement plus) plus.style.display = DisplayStyle.None;
+                if (v.Get(doneEarly) is VisualElement done) done.style.flexGrow = 1f;
+            }));
 
-            // A drawing gets one extension (+1 or +2 min, at time's up or from the phone while drawing). After that,
-            // time's up only offers "done".
+            // A drawing gets one extension (+1 or +2 min at time's up). After that, time's up only offers "done".
             var timesUp = boards[PebbleNode.TimesUpBoard];
             Extend(timesUp, "btn: + 1 min", 1f);
             Extend(timesUp, "btn: +1 min", 1f);
@@ -50,9 +62,15 @@ namespace Pebble.Prototype
                 new[] { PathOf(timesUp, "btn: + 1 min"), PathOf(timesUp, "btn: + 2 min"), PathOf(timesUp, "btn: +1 min"), PathOf(timesUp, "btn: +2 min") },
                 new[] { "want a little longer?", "would you like to extend your time?", "no, I'm done", "no" },
                 new[] { "that was your extra time.", "that was your extra time. nice work!", "I'm done", "done" }));
-            drawing.Decorate(new ExtensionDecorator(new[] { PebbleNodes.DrawPlusTwo }, new string[0], new string[0]));
 
             boards["10-keep-or-toss"].Decorate(new PreviewDecorator(PebbleNodes.KeepDrawing, false));
+            // The question and buttons follow the drawing instead of sitting at the bottom of the screen.
+            boards["10-keep-or-toss"].Decorate(new TweakDecorator(true, new[] { new[] { 0, 0, 0, 8 } }, v =>
+            {
+                if (!(v.Get(new[] { 0, 0, 0, 8 }) is VisualElement gap)) return;
+                gap.style.flexGrow = 0f;
+                gap.style.height = 32f;
+            }));
             boards["14-drawing-detail"].Decorate(new PreviewDecorator(PebbleNodes.DetailDrawing, true));
             boards["14x-toss---today"].Decorate(new PreviewDecorator(PebbleNodes.TossDrawing, true));
 
@@ -94,6 +112,11 @@ namespace Pebble.Prototype
             Flight(boards["09r-11-phone-receives"], cleanStage, false, new Rect[0], null, 0f);
             // "nice pick." and the prompt on the slate show the pebble you picked, not always pebble 1.
             boards["06-your-pick"].Decorate(new FlightDecorator(null, true, new[] { new Rect(81, 323, 240, 214) }, new[] { 1f }, 0f, bareStage: true));
+            // The slate starts the drawing on a tap anywhere, not only on the pebble.
+            var onSlate = boards["07-prompt-on-slate"];
+            onSlate.OnTap("tap anywhere to start", onSlate.SlateParts[0], onSlate.Taps.Find(t => t.Name == "btn: pebble").Run);
+            onSlate.Decorate(new LabelDecorator("tap the pebble to start", (n, _) => "tap anywhere to start drawing", slate: true));
+            onSlate.Decorate(new LabelDecorator("your prompt is waiting there", (n, figma) => figma.Replace("tap the pebble on the slate", "tap the slate")));
             // Figma's pebble 2-4 variants on 07 are empty placeholders: the slate draws the picked pebble itself.
             boards["07-prompt-on-slate"].Decorate(new SlatePebbleDecorator(PathOf(boards["07-prompt-on-slate"], "btn: pebble")));
             // Figma showed the slate's prompt only when pebble 1 was picked; it shows for every pebble.
@@ -112,11 +135,27 @@ namespace Pebble.Prototype
             // which shows a confirmation with the phone's name; only one slate is paired at a time.
             var connect = boards["02-connect"];
             Replace(boards, "02-connect", "btn: slate card", f => f.SelectSlate(0));
+            // Pairing shows "connected!" (03), whose button goes to settings: "back to settings" when the connect
+            // started there ("back" on the connect screen returns there too), "go to settings" after a first connect
+            // from home.
             Replace(boards, "02-connect", "btn: pair with this slate", f =>
             {
                 if (f.B("slate_selected")) f.PairSelected("03-connected");
             });
+            Replace(boards, "03-connected", "btn: take me home", f => f.Go("22-slate---timer", 0.25f));
+            boards["03-connected"].Decorate(new LabelDecorator("take me home", (n, _) => n.S("connect_return").Length > 0 ? "back to settings" : "go to settings"));
+            Replace(boards, "02-connect", "btn: back", f =>
+            {
+                if (f.S("connect_return").Length > 0) f.Go(f.S("connect_return"), 0.25f);
+                else f.Go(f.B("paired") ? "04-home" : "01-home--not-connected", 0.25f);
+            });
+            Before(boards, "01b-connect-first", "btn: connect slate", f => f.Set("connect_return", string.Empty));
             connect.Decorate(new SlateListDecorator(PathOf(connect, "btn: slate card")));
+            // A two-step guide in the space above the slate cards: wake the slate, then pair here and confirm on it.
+            connect.Decorate(new ConnectGuideDecorator(new[] { 0, 0, 6 }, new[] { 0, 0, 8 }));
+            // Home: the "slate connected / not connected" pill opens settings ("my slates" is at the top).
+            foreach (var key in new[] { "01-home--not-connected", "04-home" })
+                boards[key].OnTap("btn: slate status", new[] { 0, 0, 3, 1 }, f => f.Go("22-slate---timer", 0.25f));
             foreach (var b in boards.Values) b.Decorate(PairPrompt);
             // Slate settings (Figma 22): "my slates", every slate paired before (like a phone's Bluetooth devices);
             // tap one that is nearby to use it. "Connect a new slate" finds new ones. The timer and toggles work
@@ -134,7 +173,56 @@ namespace Pebble.Prototype
                 settings.OnTap($"row: slate {i + 1}", slateCard, v => slateRows.RowElement(v, row), f => f.ChooseSlate(row));
             }
             settings.OnTap("btn: disconnect slate", slateCard, slateRows.DisconnectElement, f => f.Disconnect());
-            settings.OnTap("btn: connect a new slate", settingsButton, f => f.Go("02-connect", 0.25f));
+            settings.OnTap("btn: connect a new slate", settingsButton, f =>
+            {
+                f.Set("connect_return", "22-slate---timer");
+                f.Go("02-connect", 0.25f);
+            });
+            // "Slate settings" is just "settings" (its title, and the home tile).
+            foreach (var key in new[] { "22-slate---timer", "04-home", "01-home--not-connected", "01b-connect-first" })
+                boards[key].Decorate(new LabelDecorator("slate settings", (n, _) => "settings"));
+            // The slate's "connected!" screen: Figma's icon row there is empty, which pushed the text up; centre it.
+            foreach (var b in boards.Values) b.Decorate(SlateCentre);
+            // Milestones' count bubble: Figma centres it with a fixed -157 px margin, but it hugs its text, which is
+            // longer now ("one stone per drawing · next milestone at 20"), so it sat right of centre. Centre it on its width.
+            foreach (var key in new[] { "15-cairn", "10c-cairn--today", "10d-cairn--1--landed", "12c-cairn--today", "12d-cairn--1--landed" })
+            {
+                var bubble = new[] { 0, 0, 11 };
+                boards[key].Decorate(new TweakDecorator(true, new[] { bubble }, v =>
+                {
+                    if (!(v.Get(bubble) is VisualElement e)) return;
+                    e.style.marginLeft = 0f;
+                    e.style.translate = new Translate(Length.Percent(-50f), 0f);
+                }));
+            }
+            // Invite: one "copy link" (Figma's separate PEB-4821 code box is gone), Sam's "pick" reads "invite", and the
+            // "link copied" note no longer mentions the inbox.
+            foreach (var key in new[] { "17-invite", "17s-link-copied" })
+            {
+                int[] code = { 0, 0, 7 }, codeGap = { 0, 0, 8 };
+                boards[key].Decorate(new TweakDecorator(true, new[] { code, codeGap }, v =>
+                {
+                    foreach (var path in new[] { code, codeGap })
+                        if (v.Get(path) is VisualElement e) e.style.display = DisplayStyle.None;
+                }));
+                boards[key].Decorate(new LabelDecorator("pick", (n, _) => "invite"));
+                boards[key].Decorate(new LabelDecorator("or pick someone", (n, _) => "or invite someone already on pebble"));
+            }
+            boards["17s-link-copied"].Decorate(new LabelDecorator("paste it wherever",
+                (n, _) => "paste it wherever you talk to them. when they join, you'll pick which pebbles to share."));
+            // Pick a prompt: the four pebbles zig-zag down the screen (left, right, left, right) instead of sitting in a
+            // 2x2 block at the top, and the footer reads "there is no wrong pebble."
+            boards["05-pick-a-prompt"].Decorate(new TweakDecorator(true, ZigZagPaths, ZigZag));
+            boards["05-pick-a-prompt"].Decorate(new LabelDecorator("no wrong pebble", (n, _) => "there is no wrong pebble."));
+            // Shared gardens: no inbox; invites go out as a text with a link or code, outside the app.
+            foreach (var key in new[] { "16-shared-gardens", "16b-shared-gardens--list" })
+            {
+                var inbox = PathOf(boards[key], "btn: inbox");
+                boards[key].Decorate(new TweakDecorator(true, new[] { inbox }, v =>
+                {
+                    if (v.Get(inbox) is VisualElement e) e.style.display = DisplayStyle.None;
+                }));
+            }
             for (var i = 0; i < toggleRows.Length; i++)
             {
                 var key = toggleVars[i];
@@ -167,6 +255,8 @@ namespace Pebble.Prototype
             boards["10d-cairn--1--landed"].Decorate(new CairnDecorator(PebbleNodes.Cairn10d, CairnMode.Drop));
             boards["12c-cairn--today"].Decorate(new CairnDecorator(PebbleNodes.Cairn12c, CairnMode.BeforeToday));
             boards["12d-cairn--1--landed"].Decorate(new CairnDecorator(PebbleNodes.Cairn12d, CairnMode.Drop));
+            foreach (var key in new[] { "15-cairn", "10c-cairn--today", "10d-cairn--1--landed", "12c-cairn--today", "12d-cairn--1--landed" })
+                boards[key].Decorate(new HideButtonDecorator("see past milestones"));
             foreach (var key in new[] { "10c-cairn--today", "10d-cairn--1--landed", "12c-cairn--today", "12d-cairn--1--landed" })
                 boards[key].Decorate(new LabelDecorator("a stone for today", (n, figma) => figma.Replace("a stone for today", "a stone for this drawing")));
         }
@@ -242,6 +332,7 @@ namespace Pebble.Prototype
         /// <summary>For the pebble fonts on labels the hi-fi creates.</summary>
         public static PebblePrototypePlayer Player;
         static readonly PairPromptDecorator PairPrompt = new PairPromptDecorator();
+        static readonly SlateCentreDecorator SlateCentre = new SlateCentreDecorator();
 
         const float PhoneFlight = 1.3f;
         const float SlateFlight = 1.5f;
@@ -287,6 +378,50 @@ namespace Pebble.Prototype
         }
 
         static readonly int[][] PickArt = { new[] { 0, 0, 9, 0, 0, 0 }, new[] { 0, 0, 9, 0, 1, 0 }, new[] { 0, 0, 9, 1, 0, 0 }, new[] { 0, 0, 9, 1, 1, 0 } };
+
+        static readonly int[] PickGrid = { 0, 0, 9 }, PickSpacer = { 0, 0, 10 };
+        static readonly int[][] PickCells = { new[] { 0, 0, 9, 0, 0 }, new[] { 0, 0, 9, 0, 1 }, new[] { 0, 0, 9, 1, 0 }, new[] { 0, 0, 9, 1, 1 } };
+        static readonly int[][] ZigZagPaths = { PickGrid, PickSpacer, new[] { 0, 0, 9, 0 }, new[] { 0, 0, 9, 1 }, PickCells[0], PickCells[1], PickCells[2], PickCells[3] };
+
+        /// <summary>05: the pebble grid fills the space down to the footer and its four cells step down it, alternating
+        /// left and right halves. Cells keep Figma's 160 px height; consecutive ones may overlap vertically, never sideways.</summary>
+        static void ZigZag(BoardView v)
+        {
+            if (!(v.Get(PickGrid) is VisualElement grid)) return;
+            if (v.Get(PickSpacer) is VisualElement spacer) spacer.style.flexGrow = 0f;
+            grid.style.flexGrow = 1f;
+            grid.style.marginBottom = 12f;
+            for (var r = 0; r < 2; r++)
+                if (v.Get(new[] { 0, 0, 9, r }) is VisualElement row)
+                {
+                    row.style.position = Position.Absolute;
+                    row.style.left = 0f;
+                    row.style.right = 0f;
+                    row.style.top = 0f;
+                    row.style.bottom = 0f;
+                    row.pickingMode = PickingMode.Ignore;
+                }
+            var cells = new List<VisualElement>();
+            foreach (var path in PickCells)
+                if (v.Get(path) is VisualElement cell)
+                {
+                    cell.style.position = Position.Absolute;
+                    cell.style.flexGrow = 0f;
+                    cell.style.width = Length.Percent(50f);
+                    cell.style.left = Length.Percent(cells.Count % 2 == 0 ? 0f : 50f);
+                    cells.Add(cell);
+                }
+            void Place()
+            {
+                var height = grid.layout.height;
+                if (float.IsNaN(height) || cells.Count == 0) return;
+                var cellHeight = cells[0].layout.height > 0f ? cells[0].layout.height : 160f;
+                var step = Mathf.Max(0f, (height - cellHeight) / Mathf.Max(1, cells.Count - 1));
+                for (var i = 0; i < cells.Count; i++) cells[i].style.top = i * step;
+            }
+            grid.RegisterCallback<GeometryChangedEvent>(_ => Place());
+            Place();
+        }
 
         /// <summary>A copy of a pebble's artwork from the pick-a-prompt screen, absolutely positioned.</summary>
         static VisualElement PebbleArt(int chosen)
@@ -416,9 +551,11 @@ namespace Pebble.Prototype
             s.borderBottomRightRadius = radius;
         }
 
-        /// <summary>Slate 08: live canvas, Figma color swatches and undo.</summary>
+        /// <summary>Slate 08: live canvas, Figma color swatches, undo, and a redo next to it.</summary>
         sealed class CanvasDecorator : IBoardDecorator
         {
+            readonly object buttons = new object();
+
             static readonly KeyValuePair<int[], Color>[] Swatches =
             {
                 new KeyValuePair<int[], Color>(PebbleNodes.SwatchInk, new Color32(0x2B, 0x2A, 0x28, 0xFF)),
@@ -480,8 +617,29 @@ namespace Pebble.Prototype
                         e.StopPropagation();
                         v.Node.Undo();
                     });
+                    // Redo: a copy of Figma's undo button beside it, its arrow mirrored.
+                    if (undo.parent != null && CopyOf(v, PebbleNodes.DrawUndo) is VisualElement redo)
+                    {
+                        redo.name = "slate: redo";
+                        redo.style.left = 48f + 96f + 16f; // Figma's undo: 96 px wide at left 48
+                        if (redo.childCount > 0) redo[0].style.scale = new Scale(new Vector2(-1f, 1f));
+                        if (redo.Q<Label>() is Label label)
+                        {
+                            if (undo.Q<Label>() is Label model) CopyText(model, label, true);
+                            label.text = "redo";
+                        }
+                        SetPicking(redo, true);
+                        redo.RegisterCallback<ClickEvent>(e =>
+                        {
+                            e.StopPropagation();
+                            v.Node.Redo();
+                        });
+                        undo.parent.Insert(undo.parent.IndexOf(undo) + 1, redo);
+                        v.Data[buttons] = new KeyValuePair<VisualElement, VisualElement>(undo, redo);
+                    }
                 }
                 MarkSelected(v);
+                Refresh(v);
             }
 
             static void MarkSelected(BoardView v)
@@ -498,6 +656,12 @@ namespace Pebble.Prototype
             public void Refresh(BoardView v)
             {
                 if (v.Data.TryGetValue(this, out var o) && o is VisualElement surface) surface.MarkDirtyRepaint();
+                // Undo and redo look available only when there is something to undo or redo.
+                if (v.Data.TryGetValue(buttons, out var b) && b is KeyValuePair<VisualElement, VisualElement> pair)
+                {
+                    pair.Key.style.opacity = v.Node.Strokes.Count > 0 ? 1f : 0.4f;
+                    pair.Value.style.opacity = v.Node.CanRedo ? 1f : 0.4f;
+                }
             }
         }
 
@@ -616,11 +780,14 @@ namespace Pebble.Prototype
         {
             readonly string startsWith;
             readonly Func<PebbleNode, string, string> text;
+            readonly bool slate;
 
-            public LabelDecorator(string startsWith, Func<PebbleNode, string, string> text)
+            /// <param name="slate">A slate label instead of a phone one.</param>
+            public LabelDecorator(string startsWith, Func<PebbleNode, string, string> text, bool slate = false)
             {
                 this.startsWith = startsWith;
                 this.text = text;
+                this.slate = slate;
             }
 
             public IEnumerable<int[]> Paths
@@ -630,8 +797,8 @@ namespace Pebble.Prototype
 
             public void Attach(BoardView v)
             {
-                if (!v.IsPhone) return;
-                foreach (var part in v.Board.PhoneParts)
+                if (v.IsPhone == slate) return;
+                foreach (var part in slate ? v.Board.SlateParts : v.Board.PhoneParts)
                     v.Get(part)?.Query<Label>().ForEach(l =>
                     {
                         if (!v.Data.ContainsKey(this) && l.text.StartsWith(startsWith, StringComparison.Ordinal)) v.Data[this] = new KeyValuePair<Label, string>(l, l.text);
@@ -649,6 +816,128 @@ namespace Pebble.Prototype
         /// Phone 02: one Figma slate card per slate actually connected to the phone (named by the iPad), the
         /// selected card in blue. With no slate around it says so instead.
         /// </summary>
+        /// <summary>
+        /// 02: a two-step guide in the free space above the slate cards. 1: wake the slate (it then shows up in the
+        /// list); 2: pick it, tap "pair with this slate", then "pair" on the slate. The step to do now is blue; the
+        /// other is dimmed. The gap under the cards shrinks so they sit with their "pair" button.
+        /// </summary>
+        sealed class ConnectGuideDecorator : IBoardDecorator
+        {
+            static readonly Color Muted = new Color32(0x8A, 0x87, 0x84, 0xFF);
+            readonly int[] space, gap;
+
+            sealed class Step
+            {
+                public VisualElement Row, Dot;
+                public Label Number;
+            }
+
+            sealed class State
+            {
+                public readonly Step[] Steps = new Step[2];
+            }
+
+            public ConnectGuideDecorator(int[] space, int[] gap)
+            {
+                this.space = space;
+                this.gap = gap;
+            }
+
+            public IEnumerable<int[]> Paths
+            {
+                get
+                {
+                    yield return space;
+                    yield return gap;
+                }
+            }
+
+            public void Attach(BoardView v)
+            {
+                if (!v.IsPhone || !(v.Get(space) is VisualElement area)) return;
+                if (v.Get(gap) is VisualElement under)
+                {
+                    // Figma's spacer has flex-basis 0, which wins over a height: set the basis itself.
+                    under.style.flexGrow = 0f;
+                    under.style.flexBasis = 20f;
+                }
+                area.style.flexBasis = StyleKeyword.Auto;
+                area.style.justifyContent = Justify.Center;
+                area.style.overflow = Overflow.Visible;
+                var guide = new VisualElement { name = "connect guide", pickingMode = PickingMode.Ignore };
+                var g = guide.style;
+                g.paddingLeft = 18f;
+                g.paddingRight = 18f;
+                g.paddingTop = 18f;
+                g.paddingBottom = 18f;
+                g.marginTop = 16f;
+                g.marginBottom = 16f;
+                g.backgroundColor = new Color(1f, 1f, 1f, 0.6f);
+                SetBorder(g, 0f, Color.clear, 18f);
+                area.Add(guide);
+                var st = new State();
+                st.Steps[0] = AddStep(guide, 1, "wake your slate", "tap its screen. it shows up below when it's ready.");
+                st.Steps[1] = AddStep(guide, 2, "pair it", "pick it below and tap “pair with this slate”, then tap “pair” on the slate.");
+                st.Steps[1].Row.style.marginTop = 16f;
+                v.Data[this] = st;
+                Refresh(v);
+            }
+
+            static Step AddStep(VisualElement parent, int number, string title, string body)
+            {
+                var row = new VisualElement { name = "connect step " + number, pickingMode = PickingMode.Ignore };
+                row.style.flexDirection = FlexDirection.Row;
+                row.style.alignItems = Align.FlexStart;
+                var dot = new VisualElement { pickingMode = PickingMode.Ignore };
+                var d = dot.style;
+                d.width = 30f;
+                d.height = 30f;
+                d.flexShrink = 0f;
+                d.marginRight = 14f;
+                d.alignItems = Align.Center;
+                d.justifyContent = Justify.Center;
+                var n = new Label(number.ToString(CultureInfo.InvariantCulture)) { pickingMode = PickingMode.Ignore };
+                Player?.SetHeadingFont(n);
+                n.style.fontSize = 17f;
+                n.style.unityTextAlign = TextAnchor.MiddleCenter;
+                dot.Add(n);
+                row.Add(dot);
+                var text = new VisualElement { pickingMode = PickingMode.Ignore };
+                text.style.flexGrow = 1f;
+                text.style.flexShrink = 1f;
+                var t = new Label(title) { pickingMode = PickingMode.Ignore };
+                Player?.SetHeadingFont(t);
+                t.style.fontSize = 19f;
+                t.style.color = InkColor;
+                var b = new Label(body) { pickingMode = PickingMode.Ignore };
+                Player?.SetUiFont(b);
+                b.style.fontSize = 15f;
+                b.style.color = Muted;
+                b.style.whiteSpace = WhiteSpace.Normal;
+                b.style.marginTop = 3f;
+                text.Add(t);
+                text.Add(b);
+                row.Add(text);
+                parent.Add(row);
+                return new Step { Row = row, Dot = dot, Number = n };
+            }
+
+            public void Refresh(BoardView v)
+            {
+                if (!(v.Data.TryGetValue(this, out var o) && o is State st)) return;
+                var found = v.Node.NewSlates().Count > 0;
+                for (var i = 0; i < st.Steps.Length; i++)
+                {
+                    var active = (i == 1) == found;
+                    var step = st.Steps[i];
+                    step.Dot.style.backgroundColor = active ? Accent : Color.white;
+                    SetBorder(step.Dot.style, 2f, active ? Accent : Muted, 15f);
+                    step.Number.style.color = active ? Color.white : Muted;
+                    step.Row.style.opacity = active ? 1f : 0.5f;
+                }
+            }
+        }
+
         sealed class SlateListDecorator : IBoardDecorator
         {
             static readonly Color Muted = new Color32(0x8A, 0x87, 0x84, 0xFF);
@@ -726,8 +1015,8 @@ namespace Pebble.Prototype
                     st.Hint.text = asked != null ? $"tap “pair” on {asked.Device} to confirm."
                         : said != null ? $"{said.Device} said not now. pick a slate to try again."
                         : slates.Count == 0 ? "looking for a new slate…"
-                        : slates.Count == 1 ? "1 slate nearby. tap it to select, then pair."
-                        : $"{slates.Count} slates nearby. tap one to select, then pair.";
+                        : slates.Count == 1 ? "1 slate nearby."
+                        : $"{slates.Count} slates nearby.";
                 }
             }
 
@@ -993,6 +1282,15 @@ namespace Pebble.Prototype
                 this.toggleVars = toggleVars;
             }
 
+            // Figma 22's note under the timer ("the timer is a hard stop…"), the model for the toggles' descriptions.
+            static readonly int[] Note = { 0, 0, 11 };
+            static readonly string[] ToggleNotes =
+            {
+                "a reminder each day to make a little time to draw",
+                "no nudges overnight",
+                "the prompt shows on this phone too, not only on the slate"
+            };
+
             public IEnumerable<int[]> Paths
             {
                 get
@@ -1000,7 +1298,13 @@ namespace Pebble.Prototype
                     yield return card;
                     yield return timerTitle;
                     yield return button;
-                    foreach (var r in toggleRows) yield return Append(r, 1);
+                    yield return Note;
+                    foreach (var r in toggleRows)
+                    {
+                        yield return r;
+                        yield return Append(r, 0);
+                        yield return Append(r, 1);
+                    }
                 }
             }
 
@@ -1052,6 +1356,29 @@ namespace Pebble.Prototype
                 }
                 st.Button = v.Get(button);
                 st.ButtonLabel = st.Button?.Q<Label>();
+                // A short description under each toggle.
+                var noteModel = v.Get(Note) as Label;
+                for (var i = 0; i < toggleRows.Length && i < ToggleNotes.Length; i++)
+                {
+                    if (!(v.Get(toggleRows[i]) is VisualElement row) || !(v.Get(Append(toggleRows[i], 0)) is Label name)) continue;
+                    var column = new VisualElement();
+                    column.style.flexDirection = FlexDirection.Column;
+                    column.style.flexGrow = 1f;
+                    column.style.flexShrink = 1f;
+                    column.style.marginRight = 12f;
+                    SetPicking(column, false);
+                    row.Insert(row.IndexOf(name), column);
+                    column.Add(name);
+                    var note = CopyOf(v, Note) as Label ?? new Label();
+                    if (noteModel != null) CopyText(noteModel, note, false);
+                    note.text = ToggleNotes[i];
+                    note.style.height = StyleKeyword.Auto;
+                    note.style.whiteSpace = WhiteSpace.Normal;
+                    note.style.alignSelf = Align.Stretch;
+                    note.style.marginTop = 2f;
+                    SetPicking(note, false);
+                    column.Add(note);
+                }
                 v.Data[this] = st;
                 Refresh(v);
             }
@@ -1871,6 +2198,81 @@ namespace Pebble.Prototype
                 foreach (var g in v.Board.Gaps)
                     if (v.Get(g.Path) == st.Grid) ApplyGap(st.Grid, g);
             }
+        }
+
+        /// <summary>A one-off layout change on one device's side of a board.</summary>
+        sealed class TweakDecorator : IBoardDecorator
+        {
+            readonly bool phone;
+            readonly int[][] paths;
+            readonly Action<BoardView> attach;
+
+            public TweakDecorator(bool phone, int[][] paths, Action<BoardView> attach)
+            {
+                this.phone = phone;
+                this.paths = paths;
+                this.attach = attach;
+            }
+
+            public IEnumerable<int[]> Paths => paths;
+
+            public void Attach(BoardView v)
+            {
+                if (v.IsPhone == phone) attach(v);
+            }
+
+            public void Refresh(BoardView v) { }
+        }
+
+        /// <summary>Phone: hides a Figma button found by its label.</summary>
+        sealed class HideButtonDecorator : IBoardDecorator
+        {
+            readonly string label;
+
+            public HideButtonDecorator(string label) => this.label = label;
+
+            public IEnumerable<int[]> Paths
+            {
+                get { yield break; }
+            }
+
+            public void Attach(BoardView v)
+            {
+                if (!v.IsPhone) return;
+                foreach (var part in v.Board.PhoneParts)
+                    v.Get(part)?.Query<Label>().ForEach(l =>
+                    {
+                        if (l.text == label && l.parent != null) l.parent.style.display = DisplayStyle.None;
+                    });
+            }
+
+            public void Refresh(BoardView v) { }
+        }
+
+        /// <summary>
+        /// Slate: Figma's "connected!" screen keeps an icon row under the text whose images didn't import, so the
+        /// text sat above centre. Hiding the empty row (and its spacer) centres it.
+        /// </summary>
+        sealed class SlateCentreDecorator : IBoardDecorator
+        {
+            public IEnumerable<int[]> Paths
+            {
+                get { yield break; }
+            }
+
+            public void Attach(BoardView v)
+            {
+                if (v.IsPhone) return;
+                foreach (var part in v.Board.SlateParts)
+                    v.Get(part)?.Query<Label>().ForEach(l =>
+                    {
+                        if (l.text != "connected!" || l.parent == null) return;
+                        var column = l.parent;
+                        for (var i = column.IndexOf(l) + 1; i < column.childCount; i++) column[i].style.display = DisplayStyle.None;
+                    });
+            }
+
+            public void Refresh(BoardView v) { }
         }
     }
 }

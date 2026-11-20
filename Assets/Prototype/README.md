@@ -84,24 +84,32 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 
 - **Status bar**: Figma's fake "3:00 ●●●" row is hidden on the devices so the real status bar shows. In the Editor it shows the real time.
 - **Home** (01, 01b, 04): "pick a prompt" sits above the four tiles, so the main action comes first.
+- **Milestones** (15, 10c/10d, 12c/12d): the count bubble at the bottom is centred on its own width (Figma's fixed offset assumed the shorter "per day" text).
+- **Pick a prompt** (05): the four pebbles zig-zag down the screen (left, right, left, right) to the footer, which reads "there is no wrong pebble."
 - **Slates**: the connect screen (02) lists the iPads nearby (connected to the phone over the network) by name and battery level. The slate already in use isn't listed.
+  - A two-step guide sits above the slate cards: 1. wake your slate (tap its screen; it then shows up in the list), 2. pick it, tap "pair with this slate", then "pair" on the slate. The step to do now is blue, the other dimmed.
+  - The "slate connected / not connected" pill on the home screen opens settings.
   - Tapping one turns its card blue; "pair with this slate" asks that iPad first.
   - **Confirmation on the slate**: the iPad shows "pair with <phone name>?" with "pair" and "not now". Nothing pairs until it says yes. "Not now" leaves the phone as it was, and the phone says so.
   - Only one slate is in use at a time. Pairing another unpairs the first, which goes to "not connected" and its taps are ignored.
-- **Slate settings** (22, one screen with or without a slate; Figma's greyed-out 22b is folded into it):
+  - Pairing shows "connected!" (03), whose button goes to settings: "back to settings" when the connect started there ("connect a new slate"; "back" on the connect screen returns there too), "go to settings" after a first connect from home.
+  - Slate names come from the iPad (on iOS 16 and later that's just "iPad" unless Apple grants the device-name permission). In the Editor's "both" role the slate is simulated in the same window, so it's listed as "simulated slate".
+- **Settings** (22, called "settings", also on the home tile; one screen with or without a slate; Figma's greyed-out 22b is folded into it):
   - "my slates" lists every slate this phone has paired with before, like iPhone Bluetooth settings: the one in use first, then the ones nearby, then the rest (dimmed, "not nearby"). Each row shows the name, its status and the battery.
   - Tap a nearby slate to use it: it asks for confirmation on that slate, as above. The slate in use has a "disconnect" button.
   - "connect a new slate" at the bottom opens the connect screen to find new slates. It's the main (blue) button when none of your slates is nearby. The phone stores the list (wizard: **forget my slates**).
-  - The timer and the daily nudge, quiet hours and phone prompt switches work whether or not a slate is paired. Section titles are black.
+  - The timer and the daily nudge, quiet hours and phone prompt switches work whether or not a slate is paired. Each switch has a short description. Section titles are black.
 - **Timer**: the 3, 5 and 10 minute timers are real countdowns. The choice on slate settings sets the drawing length, and its knob shows the choice.
   - The kept drawing's detail says how many minutes it had (the setting plus any added time). They are shown on both devices on the drawing screen and wherever the Figma copy says "3:00".
   - When the timer runs out on 08, both devices move to 09 "time's up".
   - "+1 min" and "+2 min" add time. "done" stops the timer.
-  - A drawing gets one extension: one +1 or +2 min, at time's up or from the phone's "+ 2 min" while drawing. After that, the extend buttons are gone and the next time's up only offers "done" ("that was your extra time.").
-- **Drawing**: on 08 the slate has a real canvas. The six swatches set the ink and undo removes the last stroke.
+  - The phone's drawing screen shows the countdown centred and only "done early" (Figma's "+ 2 min" there is gone).
+  - A drawing gets one extension: one +1 or +2 min at time's up. After that, the extend buttons are gone and the next time's up only offers "done" ("that was your extra time.").
+- **Drawing**: on 08 the slate has a real canvas. The six swatches set the ink, undo removes the last stroke, and redo (next to undo) puts it back; a new stroke clears what can be redone.
   - Strokes are stored in canvas-relative units, so the iPad and the phone render the same shape at any size.
-- **Phone preview**: the keep-or-toss and kept screens (10, 14, 14x) show the actual drawing.
-- The Figma pebble tap on 07 clears the canvas and starts the timer.
+- **Phone preview**: the keep-or-toss and kept screens (10, 14, 14x) show the actual drawing. On keep-or-toss, "would you like to…" and the buttons follow the drawing rather than sitting at the bottom.
+- On 07, a tap anywhere on the slate ("tap anywhere to start drawing") clears the canvas and starts the timer.
+- **Slate's "connected!" screen**: centred (Figma's icon row under it didn't import and pushed the text up).
 - **The pebble you pick** (1–4) is remembered: "nice pick." (06), the flight and the prompt on the slate (07) all show it.
   - On 07 the slate draws the picked pebble itself, because Figma's variants for pebbles 2–4 there are empty placeholders. The prompt text shows for every pebble on 07, 08 and 09; Figma only showed it for pebble 1.
   - Sending it to the slate is one smooth flight up the phone's rainbow and down the slate's, through the positions of Figma's flipbook frames. Sending the drawing back reverses it.
@@ -110,6 +118,9 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
   - The new stone falls in from the top and lands; the count updates as it lands.
   - A tall cairn scrolls; it opens at the bottom, or where the new stone lands.
   - The count says "drawing"/"drawings" and gives the next milestone (5, 10, 20, 30, …).
+  - There's no "see past milestones" button.
+- **Shared gardens** (16, 16b): no inbox. Invites go out as a text with a link, outside the app.
+- **Invite** (17, 17s): one "copy link" button; Figma's separate code box (PEB-4821) is hidden. Sam's button reads "invite" (not "pick"), and the "link copied!" note no longer mentions the inbox.
 - **My garden** (13) starts empty. Each drawing you **keep** (on 10) becomes a pebble. The drawings are saved on the phone (`pebble-garden.json` in the app's data folder).
   - Each pebble is one of Figma's two garden pebbles, picked at random (sometimes mirrored). The drawing is not on the pebble.
   - Figma's garden picture stays in place; only the pebbles scroll, vertically.

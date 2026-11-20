@@ -1,5 +1,6 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
+using System.Linq;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -70,6 +71,12 @@ namespace Pebble.Prototype
             var garden = Element(phone, "tile: my garden");
             Check(pick != null && garden != null && pick.worldBound.yMax <= garden.worldBound.yMin,
                 "home puts 'pick a prompt' above the four tiles");
+            Tap(phone, "btn: slate status", Check);
+            yield return Until(() => phone.Board == "22-slate---timer", 3f);
+            Check(phone.Board == "22-slate---timer", "the home screen's 'slate not connected' pill opens settings");
+            phone.Command("jump 01-home--not-connected");
+            yield return Until(() => phone.Board == "01-home--not-connected", 3f);
+            yield return Wait(0.3f);
 
             Tap(phone, "tile: pick a prompt", Check);
             yield return Wait(0.5f);
@@ -78,6 +85,16 @@ namespace Pebble.Prototype
             yield return Wait(0.3f);
             Check(FindLabel(phone, l => l.text.StartsWith("second iPad ·")) != null && FindLabel(phone, l => l.text.StartsWith("2 slates nearby")) != null,
                 "the connect screen shows a card per slate");
+            {
+                var guide = FindNamed(phone, "connect guide");
+                var wake = FindNamed(phone, "connect step 1");
+                var pairStep = FindNamed(phone, "connect step 2");
+                var firstCard = Element(phone, "btn: slate card");
+                Check(guide != null && wake != null && pairStep != null && FindLabel(phone, l => l.text == "wake your slate") != null
+                      && firstCard != null && guide.worldBound.yMax <= firstCard.worldBound.yMin
+                      && pairStep.resolvedStyle.opacity > 0.9f && wake.resolvedStyle.opacity < 0.9f,
+                    "the connect screen has the two-step guide above the slates, with 'pair it' as the step to do");
+            }
             Check(FindLabel(phone, l => l.text == DateTime.Now.ToString("h:mm") || l.text == DateTime.Now.AddMinutes(-1).ToString("h:mm")) != null,
                 "the phone's status bar shows the real time, not Figma's 3:00");
             Tap(phone, "btn: slate card", Check);
@@ -107,12 +124,40 @@ namespace Pebble.Prototype
             ticking = false;
             second.Dispose();
             yield return Until(() => phone.Slates.Count == 1, 3f);
+            yield return Wait(0.5f);
             yield return Shot("connected");
+            Check(FindLabel(phone, l => l.text == "go to settings") != null, "after a first connect from home, 'connected!' says 'go to settings'");
 
             Tap(phone, "btn: take me home", Check);
-            yield return Wait(0.5f);
+            yield return Until(() => phone.Board == "22-slate---timer", 3f);
+            Check(phone.Board == "22-slate---timer", "and it goes to settings");
+            phone.Command("jump 04-home");
+            yield return Until(() => phone.Board == "04-home", 3f);
+            yield return Wait(0.3f);
+            Tap(phone, "btn: slate status", Check);
+            yield return Until(() => phone.Board == "22-slate---timer", 3f);
+            Check(phone.Board == "22-slate---timer", "the home screen's 'slate connected' pill opens settings");
+            phone.Command("jump 04-home");
+            yield return Until(() => phone.Board == "04-home", 3f);
+            yield return Wait(0.3f);
             Tap(phone, "tile: pick a prompt", Check);
             yield return Wait(0.5f);
+            {
+                var pickCells = new[] { 1, 2, 3, 4 }.Select(i => Element(phone, "btn: pebble " + i)).ToArray();
+                var pickScreen = phone.Views[0].Screen.worldBound;
+                var zigZag = pickCells.All(c => c != null);
+                for (var i = 0; zigZag && i < pickCells.Length; i++)
+                {
+                    var c = pickCells[i].worldBound;
+                    zigZag &= (i % 2 == 0 ? c.center.x < pickScreen.center.x : c.center.x > pickScreen.center.x)
+                              && (i == 0 || c.center.y > pickCells[i - 1].worldBound.center.y + 40f)
+                              && Pickable(phone, pickCells[i]);
+                }
+                Check(zigZag && pickCells[3].worldBound.yMax > pickScreen.yMin + pickScreen.height * 0.8f,
+                    "pick a prompt's pebbles zig-zag down the screen, each still tappable");
+                Check(FindLabel(phone, l => l.text == "there is no wrong pebble.") != null, "pick a prompt says 'there is no wrong pebble.'");
+                yield return Shot("pick-a-prompt");
+            }
             Tap(phone, "btn: pebble 3", Check);
             yield return Wait(0.8f);
             yield return Shot("nice-pick");
@@ -140,14 +185,24 @@ namespace Pebble.Prototype
                         showing++;
                         art = c;
                     }
-            Check(showing == 1 && art != null && Mathf.Abs(art.layout.width - 180f) < 2f && Mathf.Abs(art.layout.height - 260f) < 2f,
+            // Layout snaps to physical pixels, so a scaled-down Game view can be a few units off (179.9x261.5 and
+            // 182.1x261.2 have both been seen); 3% still tells pebble 3 (180x260) from 1, 2 and 4.
+            Check(showing == 1 && art != null && Mathf.Abs(art.layout.width - 180f) < 6f && Mathf.Abs(art.layout.height - 260f) < 6f,
                 $"the slate's pebble button shows the picked pebble 3 at 180x260 ({showing} shown, {(art == null ? "none" : art.layout.size.ToString())})");
             Check(FindLabel(slate, l => l.text.StartsWith("draw a")) != null, "the slate shows the prompt for pebble 3 too");
+            Check(FindLabel(slate, l => l.text == "tap anywhere to start drawing") != null, "the slate says to tap anywhere to start");
             yield return Shot("prompt-pebble");
 
-            Tap(slate, "btn: pebble", Check);
+            Tap(slate, "tap anywhere to start", Check);
             yield return Until(() => phone.Board == PebbleNode.DrawingBoard && slate.TimerOn, 3f);
-            Check(phone.Board == PebbleNode.DrawingBoard && slate.Board == PebbleNode.DrawingBoard, "slate pebble tap starts drawing (08)");
+            Check(phone.Board == PebbleNode.DrawingBoard && slate.Board == PebbleNode.DrawingBoard, "a tap anywhere on the slate starts drawing (08)");
+            yield return Wait(0.4f);
+            var timerLabel = FindLabel(phone, l => l.text.Length > 0 && char.IsDigit(l.text[0]) && l.text.Contains(":") && l.resolvedStyle.fontSize > 60f);
+            var phoneScreen = phone.Views[0].Screen.worldBound;
+            Check(timerLabel != null && Mathf.Abs(timerLabel.worldBound.center.x - phoneScreen.center.x) < 4f && timerLabel.resolvedStyle.unityTextAlign == TextAnchor.MiddleCenter,
+                "the phone's countdown is centred");
+            Check(FindLabel(phone, l => l.text == "done early") != null && FindLabel(phone, l => l.text == "+ 2 min") == null,
+                "while drawing, the phone only has 'done early'");
             Check(phone.TimerOn && Mathf.Abs(phone.TimerTotal - 30f) < 0.5f, $"short 3-min timer runs for 30 s (total {phone.TimerTotal:0.0})");
             Check(slate.TimerOn && Mathf.Abs(slate.TimerLeft - phone.TimerLeft) < 1.5f, "slate shows the phone's countdown");
 
@@ -157,9 +212,10 @@ namespace Pebble.Prototype
             slate.Undo();
             yield return Wait(0.5f);
             Check(phone.Strokes.Count == 3 && slate.Strokes.Count == 3, "undo on the slate removes the stroke on both");
-            slate.AddStroke(Smiley()[3]);
+            Check(slate.CanRedo && FindNamed(slate, "slate: redo") != null, "the slate has a redo next to undo");
+            slate.Redo();
             yield return Wait(0.5f);
-            Check(phone.Strokes.Count == 4, "redrawn stroke arrives");
+            Check(phone.Strokes.Count == 4 && slate.Strokes.Count == 4 && !slate.CanRedo, "redo puts the stroke back on both");
 
             // Real input path: a pointer drag on the slate canvas becomes a stroke on the phone.
             var canvas = FindCanvas(slate);
@@ -189,13 +245,7 @@ namespace Pebble.Prototype
             Check(slate.Board == PebbleNode.DrawingBoard && phone.TimerOn && phone.TimerLeft > 8f && phone.TimerLeft <= 10.5f,
                 $"+1 min (short = 10 s) returns to drawing with time added ({phone.TimerLeft:0.0} s left)");
             Check(phone.Strokes.Count == 5, "drawing survives the time extension");
-            // One extension per drawing: the phone's "+ 2 min" goes, and time's up then only offers "done".
-            var before = phone.TimerLeft;
-            Tap(phone, "btn: + 2 min", Check);
-            yield return Wait(0.3f);
-            var plusTwo = Element(phone, "btn: + 2 min");
-            Check(phone.TimerLeft <= before + 0.5f && plusTwo != null && plusTwo.resolvedStyle.display == DisplayStyle.None,
-                $"after one extension the phone's '+ 2 min' is gone and adds nothing ({before:0.0} -> {phone.TimerLeft:0.0} s)");
+            // One extension per drawing: the next time's up only offers "done".
             slate.Command("timer end");
             yield return Until(() => phone.Board == PebbleNode.TimesUpBoard && slate.Board == phone.Board, 3f);
             yield return Wait(0.4f);
@@ -254,7 +304,7 @@ namespace Pebble.Prototype
             yield return Wait(0.6f);
             Tap(phone, "btn: send to slate", Check);
             yield return Until(() => phone.Board == "07-prompt-on-slate" && slate.Board == phone.Board, 10f);
-            Tap(slate, "btn: pebble", Check);
+            Tap(slate, "tap anywhere to start", Check);
             yield return Until(() => phone.Board == PebbleNode.DrawingBoard && slate.TimerOn, 3f);
             Check(!phone.B("extended"), "the new drawing gets its own time extension");
             foreach (var st in Smiley()) slate.AddStroke(st);
@@ -341,7 +391,10 @@ namespace Pebble.Prototype
                 && FindLabel(phone, l => l.text == "third iPad") == null,
                 "'my slates' lists the slate paired before, not a new iPad nearby");
             var timerTitle = FindLabel(phone, l => l.text == "drawing timer");
-            Check(timerTitle != null && timerTitle.resolvedStyle.color.r < 0.3f, "slate settings' section titles are black");
+            Check(timerTitle != null && timerTitle.resolvedStyle.color.r < 0.3f, "settings' section titles are black");
+            Check(FindLabel(phone, l => l.text == "settings") != null && FindLabel(phone, l => l.text == "slate settings") == null
+                && FindLabel(phone, l => l.text == "no nudges overnight") != null,
+                "it's called 'settings', and the toggles have short descriptions");
             Check(FindLabel(phone, l => l.text == "disconnect") != null && FindLabel(phone, l => l.text == "connect a new slate") != null,
                 "the slate in use has 'disconnect', and the bottom button connects a new slate");
             yield return Shot("slate-settings");
@@ -359,8 +412,13 @@ namespace Pebble.Prototype
             yield return Until(() => phone.PairedSlate == "test-third-ipad" && slate.Board == "01-home--not-connected", 3f);
             Check(phone.PairedSlate == "test-third-ipad" && phone.B("paired") && slate.Board == "01-home--not-connected" && !slate.B("paired"),
                 "only one slate at a time: pairing the new iPad unpairs the first");
-            phone.Command("jump 22-slate---timer");
+            yield return Until(() => phone.Board == "03-connected", 3f);
+            yield return Wait(0.4f);
+            Check(phone.Board == "03-connected" && FindLabel(phone, l => l.text == "back to settings") != null,
+                "connecting from settings shows 'connected!' with 'back to settings'");
+            Tap(phone, "btn: take me home", Check);
             yield return Until(() => phone.Board == "22-slate---timer", 3f);
+            Check(phone.Board == "22-slate---timer", "'back to settings' goes back to settings");
             yield return Wait(0.4f);
             Check(FindLabel(phone, l => l.text == "third iPad") != null && FindLabel(phone, l => l.text.StartsWith("nearby")) != null,
                 "'my slates' now has both, the first one nearby");
@@ -415,7 +473,55 @@ namespace Pebble.Prototype
             scroll = FindCairn(phone);
             Check(scroll != null && Mathf.Abs(scroll.scrollOffset.y - (scroll.contentContainer.layout.height - scroll.layout.height)) < 2f,
                 "milestones opens at the bottom of the cairn and scrolls up");
+            Check(FindLabel(phone, l => l.text == "see past milestones") == null, "milestones has no 'see past milestones' button");
+            {
+                var count = FindLabel(phone, l => l.text.StartsWith("one stone per drawing"));
+                var bubble = count?.parent;
+                var screen = phone.Views[0].Screen.worldBound;
+                Check(bubble != null && Mathf.Abs(bubble.worldBound.center.x - screen.center.x) < 2f,
+                    $"milestones' count bubble is centred ({(bubble == null ? float.NaN : bubble.worldBound.center.x - screen.center.x):0.0} px off)");
+            }
             yield return Shot("cairn-tall");
+            phone.Command("jump 16-shared-gardens");
+            yield return Until(() => phone.Board == "16-shared-gardens", 3f);
+            yield return Wait(0.3f);
+            Check(FindLabel(phone, l => l.text == "inbox") == null && FindLabel(phone, l => l.text == "invite someone") != null, "shared gardens has no inbox");
+            Tap(phone, "btn: invite someone", Check);
+            yield return Until(() => phone.Board == "17-invite", 3f);
+            yield return Wait(0.4f);
+            Check(FindLabel(phone, l => l.text.StartsWith("PEB-")) == null && FindLabel(phone, l => l.text == "copy link") != null,
+                "inviting is one 'copy link', no separate code");
+            Check(FindLabel(phone, l => l.text == "invite") != null && FindLabel(phone, l => l.text == "pick") == null
+                  && FindLabel(phone, l => l.text == "or invite someone already on pebble") != null, "Sam's button says 'invite', not 'pick'");
+            yield return Shot("invite");
+            Tap(phone, "btn: copy link", Check);
+            yield return Until(() => phone.Board == "17s-link-copied", 3f);
+            yield return Wait(0.4f);
+            Check(FindLabel(phone, l => l.text.Contains("inbox")) == null && FindLabel(phone, l => l.text.StartsWith("PEB-")) == null,
+                "'link copied!' doesn't mention the inbox or show a code");
+            yield return Shot("link-copied");
+            phone.Command("jump 04-home");
+            yield return Until(() => phone.Board == "04-home" && slate.Board == "04-home", 3f);
+            yield return Wait(0.4f);
+            float top = float.MaxValue, bottom = float.MinValue;
+            foreach (var t in new[] { "pebble.", "slate", "connected!" })
+            {
+                var l = FindLabel(slate, x => x.text == t);
+                if (l == null) continue;
+                top = Mathf.Min(top, l.worldBound.yMin);
+                bottom = Mathf.Max(bottom, l.worldBound.yMax);
+            }
+            var slateScreen = slate.Views[0].Screen.worldBound;
+            // Label line boxes carry font padding (more above the big "slate" than below "connected!"), so box centres sit
+            // ~40 px above the glyph centre even when the glyphs are dead centre; allow 8%. The fix itself is that nothing
+            // visible follows "connected!" (Figma's empty icon block used to push the text up).
+            var connected = FindLabel(slate, x => x.text == "connected!");
+            var trailing = connected?.parent?.Children().Skip(connected.parent.IndexOf(connected) + 1)
+                .Any(e => e.resolvedStyle.display != DisplayStyle.None && e.worldBound.height > 1f) ?? true;
+            Check(!trailing, "nothing visible sits under the slate's 'connected!'");
+            Check(top < bottom && Mathf.Abs((top + bottom) * 0.5f - slateScreen.center.y) < slateScreen.height * 0.08f,
+                $"the slate's 'connected!' screen is centred ({(top + bottom) * 0.5f - slateScreen.center.y:0} px off)");
+            yield return Shot("slate-home");
             if (savedStones != null) PlayerPrefs.SetString(PebbleNode.StonesKey, savedStones);
             else PlayerPrefs.DeleteKey(PebbleNode.StonesKey);
             if (savedOldDays != null) PlayerPrefs.SetString(PebbleNode.OldDaysKey, savedOldDays);

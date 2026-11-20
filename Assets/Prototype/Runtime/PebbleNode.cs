@@ -81,7 +81,8 @@ namespace Pebble.Prototype
             Mode = mode;
             Name = name;
             HostAddress = hostAddress;
-            if (mode == Kind.Local) Slates.Add(new SlateInfo { Id = "local", Device = "this computer", Battery = SystemInfo.batteryLevel });
+            // The Editor's "Both" role simulates the slate in the same window, with no second device to name it.
+            if (mode == Kind.Local) Slates.Add(new SlateInfo { Id = "local", Device = "simulated slate", Battery = SystemInfo.batteryLevel });
             if (mode != Kind.Client) LoadGarden();
             StartNetwork();
         }
@@ -197,6 +198,12 @@ namespace Pebble.Prototype
         {
             if (s == null || string.IsNullOrEmpty(s.id) || HasStroke(s.id)) return;
             Strokes.Add(s);
+            // A new stroke ends what can be redone.
+            if (IsAuthority && redo.Count > 0)
+            {
+                redo.Clear();
+                Set("redo_count", "0");
+            }
             RefreshViews();
             if (Mode == Kind.Host) ToSlates(new NetMsg { t = "stroke", stroke = s });
             else if (Mode == Kind.Client && Connected) SendToHost(new NetMsg { t = "stroke", stroke = s });
@@ -212,6 +219,28 @@ namespace Pebble.Prototype
             var id = UndoLast();
             if (id != null && Mode == Kind.Host) ToSlates(new NetMsg { t = "undo", id = id });
         }
+
+        /// <summary>Strokes undone on this drawing, most recent last; a new stroke clears them.</summary>
+        readonly List<Stroke> redo = new List<Stroke>();
+
+        /// <summary>Puts back the stroke undone last.</summary>
+        public void Redo()
+        {
+            if (Mode == Kind.Client && Connected)
+            {
+                SendToHost(new NetMsg { t = "redo" });
+                return;
+            }
+            if (redo.Count == 0) return;
+            var s = redo[redo.Count - 1];
+            redo.RemoveAt(redo.Count - 1);
+            Strokes.Add(s);
+            Set("redo_count", redo.Count.ToString());
+            RefreshViews();
+            if (Mode == Kind.Host) ToSlates(new NetMsg { t = "stroke", stroke = s });
+        }
+
+        public bool CanRedo => int.TryParse(S("redo_count"), out var n) && n > 0;
 
         /// <summary>Wizard command: "restart", "jump KEY", "set VAR VALUE", "timer end", "timer add MINUTES".</summary>
         public void Command(string cmd)
@@ -474,6 +503,8 @@ namespace Pebble.Prototype
         public void ClearDrawing()
         {
             Strokes.Clear();
+            redo.Clear();
+            Set("redo_count", "0");
             if (Mode == Kind.Host) ToSlates(new NetMsg { t = "clear" });
             dirty = true;
         }
@@ -705,10 +736,12 @@ namespace Pebble.Prototype
         string UndoLast()
         {
             if (Strokes.Count == 0) return null;
-            var id = Strokes[Strokes.Count - 1].id;
+            var s = Strokes[Strokes.Count - 1];
             Strokes.RemoveAt(Strokes.Count - 1);
+            redo.Add(s);
+            Set("redo_count", redo.Count.ToString());
             RefreshViews();
-            return id;
+            return s.id;
         }
 
         // ---- Network ---------------------------------------------------------------------------
@@ -870,6 +903,9 @@ namespace Pebble.Prototype
                         break;
                     case "undo":
                         Undo();
+                        break;
+                    case "redo":
+                        Redo();
                         break;
                     case "cmd":
                         Command(m.arg);
