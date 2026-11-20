@@ -160,7 +160,19 @@ namespace Pebble.Prototype
             }
             Tap(phone, "btn: pebble 3", Check);
             yield return Wait(0.8f);
+            {
+                var arrow = Element(phone, "btn: back");
+                var title = FindLabel(phone, l => l.text == "nice pick.");
+                Check(arrow != null && title != null && Pickable(phone, arrow) && arrow.worldBound.xMax <= title.worldBound.xMin + 1f,
+                    "'nice pick.' has a back arrow before its title");
+            }
             yield return Shot("nice-pick");
+            Tap(phone, "btn: back", Check);
+            yield return Until(() => phone.Board == "05-pick-a-prompt", 3f);
+            Check(phone.Board == "05-pick-a-prompt", "the back arrow on 'nice pick.' returns to pick a prompt");
+            yield return Wait(0.4f);
+            Tap(phone, "btn: pebble 3", Check);
+            yield return Wait(0.8f);
             Tap(phone, "btn: send to slate", Check);
             // The picked pebble flies up the phone's rainbow, then down the slate's, in one smooth motion.
             yield return Until(() => phone.Board == "06b-sending", 3f);
@@ -264,6 +276,12 @@ namespace Pebble.Prototype
             yield return Shot("keep-or-toss");
 
             Tap(phone, "btn: keep", Check);
+            yield return Wait(0.3f);
+            Check(phone.Board == "10-keep-or-toss" && FindLabel(phone, l => l.text == "keep this pebble?") != null
+                  && Pickable(phone, FindNamed(phone, "confirm yes")) && phone.Garden.Count == 0,
+                "'keep' asks first: 'keep this pebble?', nothing kept yet");
+            yield return Shot("keep-confirm");
+            Tap(phone, "btn: confirm", Check);
             // Milestones: the first drawing's stone falls onto an empty cairn and the count becomes 1 as it lands.
             yield return Until(() => phone.Board == "10d-cairn--1--landed", 4f);
             yield return Wait(0.45f);
@@ -311,7 +329,20 @@ namespace Pebble.Prototype
             yield return Wait(0.3f);
             Tap(slate, "btn: done!", Check);
             yield return Until(() => phone.Board == "10-keep-or-toss", 10f);
+            yield return Wait(0.3f);
+            Check(FindNamed(phone, "confirm panel") == null, "keep or toss opens with no confirmation showing");
+            Tap(phone, "btn: toss", Check);
+            yield return Wait(0.3f);
+            Check(phone.Board == "10-keep-or-toss" && FindLabel(phone, l => l.text == "toss this pebble?") != null,
+                "'toss' asks first: 'toss this pebble?'");
+            yield return Shot("toss-confirm");
+            Tap(phone, "btn: confirm back", Check);
+            yield return Wait(0.3f);
+            Check(phone.Board == "10-keep-or-toss" && FindNamed(phone, "confirm panel") == null && phone.Garden.Count == 1,
+                "the panel's back arrow cancels, staying on keep or toss");
             Tap(phone, "btn: keep", Check);
+            yield return Wait(0.2f);
+            Tap(phone, "btn: confirm", Check);
             yield return Until(() => phone.Board == "10d-cairn--1--landed", 4f);
             yield return Wait(1.4f);
             Check(CairnStones(phone) == 2 && FindLabel(phone, l => l.text == "2") != null && FindLabel(phone, l => l.text == "drawings") != null
@@ -486,6 +517,14 @@ namespace Pebble.Prototype
             yield return Until(() => phone.Board == "16-shared-gardens", 3f);
             yield return Wait(0.3f);
             Check(FindLabel(phone, l => l.text == "inbox") == null && FindLabel(phone, l => l.text == "invite someone") != null, "shared gardens has no inbox");
+            {
+                var inviteLine = FindLabel(phone, l => l.text == "invite someone to create a shared garden");
+                var invite = Element(phone, "btn: invite someone");
+                Check(inviteLine != null && invite != null && inviteLine.worldBound.yMax <= invite.worldBound.yMin + 1f,
+                    "shared gardens says 'invite someone to create a shared garden' above the button");
+                var intro = FindLabel(phone, l => l.text.StartsWith("a garden is shared by two people"));
+                Check(intro != null && intro.resolvedStyle.color.r < 0.25f, "text on the sky-blue page is black, not grey");
+            }
             Tap(phone, "btn: invite someone", Check);
             yield return Until(() => phone.Board == "17-invite", 3f);
             yield return Wait(0.4f);

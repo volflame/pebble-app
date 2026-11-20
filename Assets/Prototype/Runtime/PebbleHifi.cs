@@ -259,6 +259,49 @@ namespace Pebble.Prototype
                 boards[key].Decorate(new HideButtonDecorator("see past milestones"));
             foreach (var key in new[] { "10c-cairn--today", "10d-cairn--1--landed", "12c-cairn--today", "12d-cairn--1--landed" })
                 boards[key].Decorate(new LabelDecorator("a stone for today", (n, figma) => figma.Replace("a stone for today", "a stone for this drawing")));
+
+            // Keep or toss: both ask first, in Figma's "toss this pebble?" panel (borrowed from 14x). Its back arrow
+            // (or a tap outside) cancels; its check does what the button did. "confirm" says which panel is open, and
+            // it is cleared whenever the screen opens.
+            {
+                var keepToss = boards["10-keep-or-toss"];
+                var keepTap = keepToss.Taps.Find(t => t.Name == "btn: keep");
+                var tossTap = keepToss.Taps.Find(t => t.Name == "btn: toss");
+                var keep = keepTap.Run;
+                var toss = tossTap.Run;
+                keepTap.Run = f => f.Set("confirm", "keep");
+                tossTap.Run = f => f.Set("confirm", "toss");
+                keepToss.After(0f, f => f.Set("confirm", string.Empty));
+                int[] page = { 0, 0, 0 };
+                var confirm = new ConfirmDecorator(page);
+                keepToss.Decorate(confirm);
+                keepToss.OnTap("btn: confirm back", page, v => confirm.Element(v, 0), f => f.Set("confirm", string.Empty));
+                keepToss.OnTap("btn: confirm", page, v => confirm.Element(v, 1), f =>
+                {
+                    var choice = f.S("confirm");
+                    f.Set("confirm", string.Empty);
+                    if (choice == "keep") keep(f);
+                    else if (choice == "toss") toss(f);
+                });
+                keepToss.OnTap("btn: confirm outside", page, v => confirm.Element(v, 2), f => f.Set("confirm", string.Empty));
+            }
+
+            // "nice pick." gets the back arrow the other screens have; it goes back to pick a prompt.
+            {
+                var nicePick = boards["06-your-pick"];
+                int[] header = { 0, 2, 2 };
+                var back = new BackArrowDecorator(header);
+                nicePick.Decorate(back);
+                nicePick.OnTap("btn: back", header, v => back.Arrow(v), f => f.Go("05-pick-a-prompt", 0.25f));
+            }
+
+            // Shared gardens: a line above "invite someone" says what it does.
+            foreach (var key in new[] { "16-shared-gardens", "16b-shared-gardens--list" })
+                boards[key].Decorate(new CaptionAboveDecorator(PathOf(boards[key], "btn: invite someone"), "invite someone to create a shared garden"));
+
+            // Last, so it sees the colours every other decorator set: text straight on the light sky-blue page
+            // (#DDF3FC) is black instead of Figma's greys, on the phone and the slate.
+            foreach (var b in boards.Values) b.Decorate(PageInk);
         }
 
         /// <summary>
@@ -333,6 +376,7 @@ namespace Pebble.Prototype
         public static PebblePrototypePlayer Player;
         static readonly PairPromptDecorator PairPrompt = new PairPromptDecorator();
         static readonly SlateCentreDecorator SlateCentre = new SlateCentreDecorator();
+        static readonly PageInkDecorator PageInk = new PageInkDecorator();
 
         const float PhoneFlight = 1.3f;
         const float SlateFlight = 1.5f;
@@ -817,6 +861,205 @@ namespace Pebble.Prototype
         /// selected card in blue. With no slate around it says so instead.
         /// </summary>
         /// <summary>
+        /// Text straight on the light sky-blue page (#DDF3FC), phone or slate, is black instead of Figma's greys. Text on
+        /// cards, buttons and other backgrounds keeps its colour. Runs after layout (the page colour comes from USS)
+        /// and after every refresh, so labels other decorators recolour are caught too.
+        /// </summary>
+        sealed class PageInkDecorator : IBoardDecorator
+        {
+            static readonly Color Page = new Color32(0xDD, 0xF3, 0xFC, 0xFF);
+
+            public IEnumerable<int[]> Paths
+            {
+                get { yield break; }
+            }
+
+            public void Attach(BoardView v)
+            {
+                foreach (var part in v.IsPhone ? v.Board.PhoneParts : v.Board.SlateParts)
+                    if (v.Get(part) is VisualElement root)
+                        root.RegisterCallback<GeometryChangedEvent>(_ => Ink(root));
+            }
+
+            public void Refresh(BoardView v)
+            {
+                foreach (var part in v.IsPhone ? v.Board.PhoneParts : v.Board.SlateParts)
+                    if (v.Get(part) is VisualElement root) Ink(root);
+            }
+
+            static void Ink(VisualElement root)
+            {
+                root.Query<Label>().ForEach(l =>
+                {
+                    var c = l.style.color.keyword == StyleKeyword.Undefined ? l.style.color.value : l.resolvedStyle.color;
+                    if (!Grey(c) || !OnPage(l, root)) return;
+                    l.style.color = new Color(InkColor.r, InkColor.g, InkColor.b, c.a);
+                });
+            }
+
+            static bool Grey(Color c) =>
+                c.a > 0.2f && c.r > 0.3f && c.r < 0.75f && Mathf.Abs(c.r - c.g) < 0.06f && Mathf.Abs(c.r - c.b) < 0.08f;
+
+            /// <summary>True when the first background behind the label is the sky-blue page itself.</summary>
+            static bool OnPage(VisualElement l, VisualElement root)
+            {
+                for (var p = l.hierarchy.parent; p != null; p = p.hierarchy.parent)
+                {
+                    var bg = p.resolvedStyle.backgroundColor;
+                    if (bg.a > 0.3f)
+                        return Mathf.Abs(bg.r - Page.r) < 0.03f && Mathf.Abs(bg.g - Page.g) < 0.03f && Mathf.Abs(bg.b - Page.b) < 0.03f;
+                    if (p == root) break;
+                }
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 10: the keep / toss confirmation, a copy of Figma's "toss this pebble?" panel and its veil (14x), shown
+        /// while the "confirm" variable is "keep" or "toss". Element(v, 0/1/2) is its back arrow, check, and veil.
+        /// </summary>
+        sealed class ConfirmDecorator : IBoardDecorator
+        {
+            const string KeepBody = "it goes into your garden. you can still toss it later.";
+            readonly int[] page;
+
+            sealed class State
+            {
+                public VisualElement Veil, Panel, Back, Yes;
+                public Label Title, Body;
+                public string TossBody;
+            }
+
+            public ConfirmDecorator(int[] page) => this.page = page;
+
+            public IEnumerable<int[]> Paths
+            {
+                get { yield return page; }
+            }
+
+            public VisualElement Element(BoardView v, int which)
+            {
+                if (!(v.Data.TryGetValue(this, out var o) && o is State st)) return null;
+                return which == 0 ? st.Back : which == 1 ? st.Yes : st.Veil;
+            }
+
+            public void Attach(BoardView v)
+            {
+                if (!v.IsPhone || !(v.Get(page) is VisualElement host)) return;
+                var source = Screens != null ? Screens.Get("14x-toss---today") : null;
+                if (source == null) return;
+                var tree = source.Instantiate();
+                var veil = Board.Resolve(tree, new[] { 0, 0, 13 });
+                var panel = Board.Resolve(tree, new[] { 0, 0, 14 });
+                if (veil == null || panel == null) return;
+                veil.RemoveFromHierarchy();
+                panel.RemoveFromHierarchy();
+                var labels = panel.Query<Label>().ToList();
+                var back = Board.Resolve(panel, new[] { 3, 0 });
+                var yes = Board.Resolve(panel, new[] { 3, 1 });
+                if (labels.Count < 2 || back == null || yes == null) return;
+                veil.name = "confirm veil";
+                panel.name = "confirm panel";
+                back.name = "confirm back";
+                yes.name = "confirm yes";
+                Player?.SetHeadingFont(labels[0]);
+                Player?.SetUiFont(labels[1]);
+                // Left-aligned, as on the garden's "toss this pebble?" (14x).
+                labels[0].style.unityTextAlign = TextAnchor.MiddleLeft;
+                labels[1].style.unityTextAlign = TextAnchor.UpperLeft;
+                labels[1].style.marginTop = 8f;
+                SetPicking(panel, true);
+                veil.pickingMode = PickingMode.Position;
+                host.Add(veil);
+                host.Add(panel);
+                v.Data[this] = new State { Veil = veil, Panel = panel, Back = back, Yes = yes, Title = labels[0], Body = labels[1], TossBody = labels[1].text };
+                Refresh(v);
+            }
+
+            public void Refresh(BoardView v)
+            {
+                if (!(v.Data.TryGetValue(this, out var o) && o is State st)) return;
+                var choice = v.Node.S("confirm");
+                var open = choice == "keep" || choice == "toss";
+                st.Veil.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
+                st.Panel.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!open) return;
+                st.Title.text = choice == "keep" ? "keep this pebble?" : "toss this pebble?";
+                st.Body.text = choice == "keep" ? KeepBody : st.TossBody;
+            }
+        }
+
+        /// <summary>A Figma back arrow (from pick a prompt's header) at the start of a header row that has none.</summary>
+        sealed class BackArrowDecorator : IBoardDecorator
+        {
+            readonly int[] header;
+
+            public BackArrowDecorator(int[] header) => this.header = header;
+
+            public IEnumerable<int[]> Paths
+            {
+                get { yield return header; }
+            }
+
+            public VisualElement Arrow(BoardView v) => v.Data.TryGetValue(this, out var o) ? o as VisualElement : null;
+
+            public void Attach(BoardView v)
+            {
+                if (!v.IsPhone || !(v.Get(header) is VisualElement row)) return;
+                var source = Screens != null ? Screens.Get("05-pick-a-prompt") : null;
+                var arrow = source == null ? null : Board.Resolve(source.Instantiate(), new[] { 0, 0, 5, 0 });
+                if (arrow == null) return;
+                arrow.RemoveFromHierarchy();
+                arrow.name = "back arrow";
+                SetPicking(arrow, true);
+                if (row.childCount > 0) row[0].style.marginLeft = 12f;
+                row.Insert(0, arrow);
+                // Other screens have a 24 px gap between the status bar and the header; this one had none.
+                row.style.marginTop = 24f;
+                v.Data[this] = arrow;
+            }
+
+            public void Refresh(BoardView v) { }
+        }
+
+        /// <summary>A short line of text just above a Figma button.</summary>
+        sealed class CaptionAboveDecorator : IBoardDecorator
+        {
+            readonly int[] button;
+            readonly string text;
+
+            public CaptionAboveDecorator(int[] button, string text)
+            {
+                this.button = button;
+                this.text = text;
+            }
+
+            public IEnumerable<int[]> Paths
+            {
+                get { yield return button; }
+            }
+
+            public void Attach(BoardView v)
+            {
+                if (!v.IsPhone || !(v.Get(button) is VisualElement b) || b.hierarchy.parent == null) return;
+                var l = new Label(text) { name = "caption", pickingMode = PickingMode.Ignore };
+                Player?.SetUiFont(l);
+                var s = l.style;
+                s.fontSize = 16f;
+                s.color = InkColor;
+                s.whiteSpace = WhiteSpace.Normal;
+                s.unityTextAlign = TextAnchor.MiddleCenter;
+                s.alignSelf = Align.Stretch;
+                s.flexShrink = 0f;
+                s.marginBottom = 12f;
+                var parent = b.hierarchy.parent;
+                parent.hierarchy.Insert(parent.hierarchy.IndexOf(b), l);
+            }
+
+            public void Refresh(BoardView v) { }
+        }
+
+        /// <summary>
         /// 02: a two-step guide in the free space above the slate cards. 1: wake the slate (it then shows up in the
         /// list); 2: pick it, tap "pair with this slate", then "pair" on the slate. The step to do now is blue; the
         /// other is dimmed. The gap under the cards shrinks so they sit with their "pair" button.
@@ -912,7 +1155,7 @@ namespace Pebble.Prototype
                 var b = new Label(body) { pickingMode = PickingMode.Ignore };
                 Player?.SetUiFont(b);
                 b.style.fontSize = 15f;
-                b.style.color = Muted;
+                b.style.color = InkColor;
                 b.style.whiteSpace = WhiteSpace.Normal;
                 b.style.marginTop = 3f;
                 text.Add(t);
