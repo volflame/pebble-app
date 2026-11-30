@@ -566,16 +566,39 @@ namespace Pebble.Prototype
                 bottom = Mathf.Max(bottom, l.worldBound.yMax);
             }
             var slateScreen = slate.Views[0].Screen.worldBound;
-            // Label line boxes carry font padding (more above the big "slate" than below "connected!"), so box centres sit
-            // ~40 px above the glyph centre even when the glyphs are dead centre; allow 8%. The fix itself is that nothing
-            // visible follows "connected!" (Figma's empty icon block used to push the text up).
+            // Figma's link glyph (phone — ✓ — slate) sits under "connected!"; its vectors imported blank, so it is drawn.
             var connected = FindLabel(slate, x => x.text == "connected!");
-            var trailing = connected?.parent?.Children().Skip(connected.parent.IndexOf(connected) + 1)
-                .Any(e => e.resolvedStyle.display != DisplayStyle.None && e.worldBound.height > 1f) ?? true;
-            Check(!trailing, "nothing visible sits under the slate's 'connected!'");
+            var column = connected?.parent;
+            var glyphIndex = column != null ? column.IndexOf(connected) + 2 : -1;
+            var glyph = column != null && glyphIndex < column.childCount ? column[glyphIndex] : null;
+            Check(glyph != null && glyph.resolvedStyle.display != DisplayStyle.None && glyph.worldBound.height > 50f
+                  && glyph.ClassListContains(PebbleFigmaArt.ArtClass),
+                "the slate's 'connected!' screen shows Figma's phone–slate link glyph");
+            if (glyph != null) bottom = Mathf.Max(bottom, glyph.worldBound.yMax);
+            // Label line boxes carry font padding, so allow 8% around the centre of the text-and-glyph block.
             Check(top < bottom && Mathf.Abs((top + bottom) * 0.5f - slateScreen.center.y) < slateScreen.height * 0.08f,
-                $"the slate's 'connected!' screen is centred ({(top + bottom) * 0.5f - slateScreen.center.y:0} px off)");
+                $"the slate's 'connected!' block is centred ({(top + bottom) * 0.5f - slateScreen.center.y:0} px off)");
             yield return Shot("slate-home");
+
+            // Figma art the importer lost: 19's pebbles and legend swatches, centred card text on 12.
+            phone.Command("jump 19-garden-with-Sam");
+            yield return Until(() => phone.Board == "19-garden-with-Sam", 3f);
+            yield return Wait(0.4f);
+            var drawn = 0;
+            phone.Views[0].Current?.Layer.Query<VisualElement>(className: PebbleFigmaArt.ArtClass).ForEach(e =>
+            {
+                if (e.resolvedStyle.display != DisplayStyle.None && e.worldBound.width > 20f) drawn++;
+            });
+            Check(drawn == 8, $"19 draws its six pebbles and two legend swatches ({drawn} of 8)");
+            yield return Shot("garden-with-sam");
+            phone.Command("jump 12-skipped");
+            yield return Until(() => phone.Board == "12-skipped", 3f);
+            yield return Wait(0.4f);
+            var skipped = FindLabel(phone, l => l.text == "skipped!");
+            var skippedBody = FindLabel(phone, l => l.text.StartsWith("four bounces"));
+            Check(skipped != null && skippedBody != null && skipped.resolvedStyle.unityTextAlign == TextAnchor.MiddleCenter
+                  && skippedBody.resolvedStyle.unityTextAlign == TextAnchor.MiddleCenter,
+                "12's card text is centred, as in Figma (alignment from a USS class survives the line box)");
             if (savedStones != null) PlayerPrefs.SetString(PebbleNode.StonesKey, savedStones);
             else PlayerPrefs.DeleteKey(PebbleNode.StonesKey);
             if (savedOldDays != null) PlayerPrefs.SetString(PebbleNode.OldDaysKey, savedOldDays);
@@ -624,6 +647,36 @@ namespace Pebble.Prototype
             yield return Wait(0.5f);
             UnityEditor.EditorApplication.isPlaying = false;
 #endif
+        }
+
+        /// <summary>
+        /// Every visible image and every empty leaf box on the device: kind, image name, x, y, width, height in Figma px,
+        /// then the child-index path from the board layer. For finding art the Figma importer dropped.
+        /// </summary>
+        static string ImageRects(PebbleDeviceView view)
+        {
+            var sb = new System.Text.StringBuilder();
+            var screen = view.Screen.worldBound;
+            var k = screen.width / view.Size.x;
+            var layer = view.Current?.Layer;
+            layer?.Query<VisualElement>().ForEach(e =>
+            {
+                for (var p = e; p != null; p = p.parent)
+                    if (p.resolvedStyle.display == DisplayStyle.None || p.resolvedStyle.visibility == Visibility.Hidden || p.resolvedStyle.opacity < 0.01f) return;
+                var r = e.worldBound;
+                if (!screen.Overlaps(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f))) return;
+                var bg = e.resolvedStyle.backgroundImage;
+                string name = bg.texture != null ? bg.texture.name : bg.vectorImage != null ? bg.vectorImage.name : bg.sprite != null ? bg.sprite.name : null;
+                string kind;
+                if (name != null) kind = r.width < 1f || r.height < 1f ? "zero" : "img";
+                else if (e.childCount == 0 && !(e is TextElement) && e.resolvedStyle.backgroundColor.a < 0.01f
+                         && e.resolvedStyle.borderTopWidth < 0.01f && r.width / k >= 12f && r.height / k >= 12f) kind = "empty";
+                else return;
+                var path = new System.Collections.Generic.List<int>();
+                for (var p = e; p != null && p != layer; p = p.parent) path.Insert(0, p.parent != null ? p.parent.IndexOf(p) : 0);
+                sb.AppendLine($"{kind}\t{name ?? "-"}\t{(r.x - screen.x) / k:0.0}\t{(r.y - screen.y) / k:0.0}\t{r.width / k:0.0}\t{r.height / k:0.0}\t{string.Join(",", path)}");
+            });
+            return sb.ToString();
         }
 
         /// <summary>Every visible label on the device: text, then x, y, width, height in Figma px.</summary>
@@ -686,7 +739,11 @@ namespace Pebble.Prototype
                     tex.Apply();
                     RenderTexture.active = previous;
                     System.IO.File.WriteAllBytes($"Logs/snap/{board.Key}{suffix}.png", tex.EncodeToPNG());
-                    if (suffix.Length > 0) System.IO.File.WriteAllText($"Logs/snap/{board.Key}{suffix}.txt", TextRects(node.Views[0]));
+                    if (suffix.Length > 0)
+                    {
+                        System.IO.File.WriteAllText($"Logs/snap/{board.Key}{suffix}.txt", TextRects(node.Views[0]));
+                        System.IO.File.WriteAllText($"Logs/snap/{board.Key}{suffix}-img.txt", ImageRects(node.Views[0]));
+                    }
                 }
             }
             finally

@@ -181,8 +181,6 @@ namespace Pebble.Prototype
             // "Slate settings" is just "settings" (its title, and the home tile).
             foreach (var key in new[] { "22-slate---timer", "04-home", "01-home--not-connected", "01b-connect-first" })
                 boards[key].Decorate(new LabelDecorator("slate settings", (n, _) => "settings"));
-            // The slate's "connected!" screen: Figma's icon row there is empty, which pushed the text up; centre it.
-            foreach (var b in boards.Values) b.Decorate(SlateCentre);
             // Milestones' count bubble: Figma centres it with a fixed -157 px margin, but it hugs its text, which is
             // longer now ("one stone per drawing · next milestone at 20"), so it sat right of centre. Centre it on its width.
             foreach (var key in new[] { "15-cairn", "10c-cairn--today", "10d-cairn--1--landed", "12c-cairn--today", "12d-cairn--1--landed" })
@@ -324,6 +322,9 @@ namespace Pebble.Prototype
             }));
             gardenList.Decorate(new CaptionAboveDecorator(PathOf(gardenList, "btn: invite someone"), "invite someone to create a shared garden"));
 
+            // Figma art the importer lost (blank hidden vectors, zero-height lines, dashed strokes), redrawn.
+            PebbleFigmaArt.Apply(boards);
+
             // Last, so it sees the colours every other decorator set: grey text is black everywhere (and small white
             // text on the phone's sky-blue pills and cards), so nothing is hard to read against its background.
             foreach (var b in boards.Values) b.Decorate(TextInk);
@@ -360,22 +361,37 @@ namespace Pebble.Prototype
         public static void SetLineBox(TextElement label, float height)
         {
             label.style.height = height;
-            var align = label.style.unityTextAlign.keyword == StyleKeyword.Undefined ? label.style.unityTextAlign.value : TextAnchor.UpperLeft;
+            if (label.style.unityTextAlign.keyword == StyleKeyword.Undefined)
+            {
+                label.style.unityTextAlign = MiddleOf(label.style.unityTextAlign.value);
+                return;
+            }
+            // The importer puts most alignments in USS classes, which only resolve once the label is in a panel.
+            // Reading the inline style alone turned every class-centred label left-aligned.
+            EventCallback<GeometryChangedEvent> once = null;
+            once = _ =>
+            {
+                label.UnregisterCallback(once);
+                if (label.style.unityTextAlign.keyword != StyleKeyword.Undefined)
+                    label.style.unityTextAlign = MiddleOf(label.resolvedStyle.unityTextAlign);
+            };
+            label.RegisterCallback(once);
+        }
+
+        static TextAnchor MiddleOf(TextAnchor align)
+        {
             switch (align)
             {
                 case TextAnchor.UpperCenter:
                 case TextAnchor.MiddleCenter:
                 case TextAnchor.LowerCenter:
-                    label.style.unityTextAlign = TextAnchor.MiddleCenter;
-                    break;
+                    return TextAnchor.MiddleCenter;
                 case TextAnchor.UpperRight:
                 case TextAnchor.MiddleRight:
                 case TextAnchor.LowerRight:
-                    label.style.unityTextAlign = TextAnchor.MiddleRight;
-                    break;
+                    return TextAnchor.MiddleRight;
                 default:
-                    label.style.unityTextAlign = TextAnchor.MiddleLeft;
-                    break;
+                    return TextAnchor.MiddleLeft;
             }
         }
 
@@ -400,7 +416,6 @@ namespace Pebble.Prototype
         /// <summary>For the pebble fonts on labels the hi-fi creates.</summary>
         public static PebblePrototypePlayer Player;
         static readonly PairPromptDecorator PairPrompt = new PairPromptDecorator();
-        static readonly SlateCentreDecorator SlateCentre = new SlateCentreDecorator();
         static readonly TextInkDecorator TextInk = new TextInkDecorator();
 
         const float PhoneFlight = 1.3f;
@@ -2575,32 +2590,6 @@ namespace Pebble.Prototype
                     v.Get(part)?.Query<Label>().ForEach(l =>
                     {
                         if (l.text == label && l.parent != null) l.parent.style.display = DisplayStyle.None;
-                    });
-            }
-
-            public void Refresh(BoardView v) { }
-        }
-
-        /// <summary>
-        /// Slate: Figma's "connected!" screen keeps an icon row under the text whose images didn't import, so the
-        /// text sat above centre. Hiding the empty row (and its spacer) centres it.
-        /// </summary>
-        sealed class SlateCentreDecorator : IBoardDecorator
-        {
-            public IEnumerable<int[]> Paths
-            {
-                get { yield break; }
-            }
-
-            public void Attach(BoardView v)
-            {
-                if (v.IsPhone) return;
-                foreach (var part in v.Board.SlateParts)
-                    v.Get(part)?.Query<Label>().ForEach(l =>
-                    {
-                        if (l.text != "connected!" || l.parent == null) return;
-                        var column = l.parent;
-                        for (var i = column.IndexOf(l) + 1; i < column.childCount; i++) column[i].style.display = DisplayStyle.None;
                     });
             }
 

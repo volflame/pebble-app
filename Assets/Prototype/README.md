@@ -75,6 +75,12 @@ The UI Toolkit importer loses some of Figma's layout. The hi-fi puts it back:
 - **Auto-layout spacing**: the importer drops item spacing. 100 Figma frames get their gaps back (`.Gap(...)` in `PebbleFlow.g.cs`). This is what had the home tiles touching.
 - **Text boxes**: UI Toolkit has no line height, and Unity's default label style adds padding and margins. Labels get Figma's text box heights (`.TextHeight(...)`), with no extra spacing (`PebbleRuntimeTheme.tss`). That lines up titles such as "pick a prompt" with the back arrow.
 - **Fonts**: Madimi One for titles, buttons and numbers; PoetsenOne for body text and captions. This follows Figma, and it also covers labels Figma only shows in some states (the paired slate, the 5:00 and 10:00 timers, the other pebbles' prompts).
+- **Text alignment**: the importer puts most text alignment in USS classes. Fitting a label to its Figma text box used to read only the inline style, so class-centred text came out left-aligned (03, 06, 09, 10, 12, the 01b prompt, the 05 footer, and others). It now keeps the class alignment.
+- **Lost art** (`Runtime/PebbleFigmaArt.cs`): what the importer dropped is drawn with Painter2D, in Figma's geometry.
+  - Slate "connected!": the phone, ✓ and slate link glyph. Its vectors were hidden in the Figma component, so they imported as blank 1x1 images.
+  - Slate "not connected…": the dashed connector line had zero height, so it never showed. The phone, slate, ⓧ ring and ✕ were boxed without their stroke, so each shrank. All five get the right boxes.
+  - "you & Sam" (19): the six pebbles (red outline yours, blue Sam's) and the legend's two swatches imported as empty frames.
+  - Dashed strokes, which UI Toolkit borders can't draw: the "slate not connected" pill and the settings tile on 01 and 01b.
 
 Measured against Figma, 195 of the 207 labels that keep their Figma text sit within 4 px on both devices. The rest, all within 8 px except one fake status-bar label, are small font-metric differences.
 
@@ -113,7 +119,6 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
   - Strokes are stored in canvas-relative units, so the iPad and the phone render the same shape at any size.
 - **Phone preview**: the keep-or-toss and kept screens (10, 14, 14x) show the actual drawing. On keep-or-toss, "would you like to…" and the buttons follow the drawing rather than sitting at the bottom.
 - On 07, a tap anywhere on the slate ("tap anywhere to start drawing") clears the canvas and starts the timer.
-- **Slate's "connected!" screen**: centred (Figma's icon row under it didn't import and pushed the text up).
 - **The pebble you pick** (1–4) is remembered: "nice pick." (06), the flight and the prompt on the slate (07) all show it.
   - On 07 the slate draws the picked pebble itself, because Figma's variants for pebbles 2–4 there are empty placeholders. The prompt text shows for every pebble on 07, 08 and 09; Figma only showed it for pebble 1.
   - Sending it to the slate is one smooth flight up the phone's rainbow and down the slate's, through the positions of Figma's flipbook frames. Sending the drawing back reverses it.
@@ -153,6 +158,7 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 | `Assets/Figma/Mid-Fi--Copy/*.uxml` | Screens imported by the UI Toolkit Connector for Figma. Each UXML is one Figma step frame, with phone and slate side by side. |
 | `Runtime/PebbleFlow.g.cs`, `PebbleNodes.g.cs` | Generated from Figma: 74 boards, 104 taps, 39 timers, variable defaults, visibility and text bindings, fonts, 100 layout gaps, 788 text box heights, and named element paths. |
 | `Runtime/PebbleHifi.cs` | Hi-fi changes applied on top of the generated flow: timer, canvas, drawing preview, my garden, slates, status bar, pebble flight, cairn, Figma layout fixes and hit testing. |
+| `Runtime/PebbleFigmaArt.cs` | Figma art the importer lost: the slate link glyphs, 19's pebbles and legend, and dashed borders. |
 | `Runtime/PebbleNode.cs` | Flow state for one device (local, host or client): board, variables, strokes, timer. |
 | `Runtime/PebbleNet.cs` | TCP host and client on port 47147, with newline-delimited JSON messages. |
 | `Runtime/PebbleDeviceView.cs` | Renders one device. Uses a bezel in the Editor and fills the screen on device. Holds the wizard long-press corner. |
