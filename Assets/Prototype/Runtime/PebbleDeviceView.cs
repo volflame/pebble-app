@@ -4,6 +4,10 @@ using UnityEngine.UIElements;
 
 namespace Pebble.Prototype
 {
+    /// <summary>How a board change looks: taps push the new screen in from the right (back taps from the left);
+    /// timed steps (Figma's flipbook frames, timers) cross-fade.</summary>
+    public enum ScreenTransition { Fade, Push, Back }
+
     /// <summary>
     /// One device screen (phone or slate). Shows its half of each board, forwards taps to its node,
     /// and applies variables, the timer and hi-fi decorators. On a real device it fills the screen;
@@ -25,6 +29,9 @@ namespace Pebble.Prototype
         readonly List<VisualElement> hotspots = new List<VisualElement>();
         readonly Dictionary<VisualElement, VisualElement> overlays = new Dictionary<VisualElement, VisualElement>();
         readonly Dictionary<TextElement, string> timerTexts = new Dictionary<TextElement, string>();
+        /// <summary>The text this device showed for the current board, to tell a new screen from an overlay.</summary>
+        HashSet<string> shownText;
+        const float PushSeconds = 0.35f;
 
         public Vector2 Size => IsPhone ? Board.PhoneSize : Board.SlateSize;
         /// <summary>The board currently shown on this device.</summary>
@@ -126,7 +133,7 @@ namespace Pebble.Prototype
             zone.RegisterCallback<ClickEvent>(e => e.StopPropagation());
         }
 
-        public void Show(Board next, float fade)
+        public void Show(Board next, float fade, ScreenTransition transition = ScreenTransition.Fade)
         {
             var uxml = player.Screens != null ? player.Screens.Get(next.Key) : null;
             if (uxml == null)
@@ -196,9 +203,19 @@ namespace Pebble.Prototype
             };
             incoming.RegisterCallback(settle);
 
+            // Push only when this device's screen really changes. A board that keeps most of the old text is the
+            // same screen with something on top (a pop-up, a toast) or the slate's unchanged half: those fade.
+            var text = VisibleText(view);
+            var push = transition != ScreenTransition.Fade && !SameScreen(shownText, text);
+            shownText = text;
             if (previous == null || fade <= 0f)
             {
                 previous?.RemoveFromHierarchy();
+                return;
+            }
+            if (push)
+            {
+                Push(previous, incoming, transition == ScreenTransition.Back, Mathf.Max(fade, PushSeconds));
                 return;
             }
             incoming.style.opacity = 0f;
@@ -213,6 +230,74 @@ namespace Pebble.Prototype
             };
             incoming.RegisterCallback(start);
             Screen.schedule.Execute(() => previous.RemoveFromHierarchy()).ExecuteLater((long)(fade * 1000f) + 60);
+        }
+
+        /// <summary>The new screen slides in from the right (left when going back) and pushes the old one out.</summary>
+        void Push(VisualElement from, VisualElement to, bool back, float seconds)
+        {
+            var w = Size.x * (back ? -1f : 1f);
+            to.style.translate = new Translate(w, 0f);
+            foreach (var e in new[] { from, to })
+            {
+                e.style.transitionProperty = new List<StylePropertyName> { new StylePropertyName("translate") };
+                e.style.transitionDuration = new List<TimeValue> { new TimeValue(seconds, TimeUnit.Second) };
+                e.style.transitionTimingFunction = new List<EasingFunction> { new EasingFunction(EasingMode.EaseOutCubic) };
+            }
+            EventCallback<GeometryChangedEvent> start = null;
+            start = _ =>
+            {
+                to.UnregisterCallback(start);
+                to.schedule.Execute(() =>
+                {
+                    to.style.translate = new Translate(0f, 0f);
+                    from.style.translate = new Translate(-w, 0f);
+                });
+            };
+            to.RegisterCallback(start);
+            Screen.schedule.Execute(() => from.RemoveFromHierarchy()).ExecuteLater((long)(seconds * 1000f) + 60);
+        }
+
+        /// <summary>Visible label text on this device's half of a board (clocks and the fake status dots left out).</summary>
+        HashSet<string> VisibleText(BoardView view)
+        {
+            var set = new HashSet<string>();
+            foreach (var part in IsPhone ? view.Board.PhoneParts : view.Board.SlateParts)
+            {
+                var root = view.Get(part);
+                if (root == null) continue;
+                root.Query<TextElement>().ForEach(t =>
+                {
+                    var s = t.text?.Trim();
+                    if (string.IsNullOrEmpty(s) || s == "\u25CF\u25CF\u25CF" || IsClock(s)) return;
+                    for (var p = (VisualElement)t; p != null; p = p.parent)
+                    {
+                        if (p.style.display.keyword == StyleKeyword.Undefined && p.style.display.value == DisplayStyle.None) return;
+                        if (p == root) break;
+                    }
+                    set.Add(s);
+                });
+            }
+            return set;
+        }
+
+        static bool IsClock(string s)
+        {
+            var colon = s.IndexOf(':');
+            if (colon < 1 || colon != s.Length - 3) return false;
+            foreach (var c in s) if (c != ':' && !char.IsDigit(c)) return false;
+            return true;
+        }
+
+        /// <summary>True when most of the smaller screen's text is on the other screen too.</summary>
+        static bool SameScreen(HashSet<string> a, HashSet<string> b)
+        {
+            if (a == null || b == null) return false;
+            var small = a.Count <= b.Count ? a : b;
+            var large = small == a ? b : a;
+            if (small.Count == 0) return large.Count == 0;
+            var shared = 0;
+            foreach (var s in small) if (large.Contains(s)) shared++;
+            return shared >= 0.6f * small.Count;
         }
 
         public void Apply(Board b)

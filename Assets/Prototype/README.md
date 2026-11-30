@@ -81,6 +81,7 @@ The UI Toolkit importer loses some of Figma's layout. The hi-fi puts it back:
   - Slate "not connected…": the dashed connector line had zero height, so it never showed. The phone, slate, ⓧ ring and ✕ were boxed without their stroke, so each shrank. All five get the right boxes.
   - "you & Sam" (19): the six pebbles (red outline yours, blue Sam's) and the legend's two swatches imported as empty frames.
   - Dashed strokes, which UI Toolkit borders can't draw: the "slate not connected" pill and the settings tile on 01 and 01b.
+- **Hand-drawn art** (`Art/HD/`): Figma's traced vector copies of the team's artwork are replaced by the original HD drawings. This covers the back arrow, the four prompt pebbles, the slate, the stones (cairn and slate buttons), the "done" button, the checkbox, the rainbow (mirrored on the slate), and the sample butterfly drawing. Each PNG is the HD drawing placed exactly where the trace sat in its Figma frame, so it drops into the same box. The imported UXML/USS point at these PNGs instead of the traced SVGs, which stay in `images/` unused. The rainbow-and-pebble flipbook frames on 06b/06c keep their traces; the hi-fi flight hides them at runtime.
 
 Measured against Figma, 195 of the 207 labels that keep their Figma text sit within 4 px on both devices. The rest, all within 8 px except one fake status-bar label, are small font-metric differences.
 
@@ -89,6 +90,7 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 - **Taps work like in Figma**: only layers with a Figma link catch taps, and every other layer lets taps through to what's underneath. Without this, layers Figma draws on top (the garden's 346×700 spacer, the alert's labels) swallowed taps on the garden pebbles and on "slate & timer" in 01b.
 
 - **Status bar**: Figma's fake "3:00 ●●●" row is hidden on the devices so the real status bar shows. In the Editor it shows the real time.
+- **Screen transitions** (`PebbleDeviceView.cs`): tapping to a new screen pushes it in from the right on both devices. Back taps (any button with "back" in its name, or a return to the screen you came from) push in from the left. A device whose screen barely changes (a pop-up or toast over the same screen, or the slate's unchanged half) cross-fades instead, as do timed steps (the rainbow and cairn sequences, time's up). The phone sends the transition with each board change, so the slate matches.
 - **Home** (01, 01b, 04): "pick a prompt" sits above the four tiles, so the main action comes first.
 - **Milestones** (15, 10c/10d, 12c/12d): the count bubble at the bottom is centred on its own width (Figma's fixed offset assumed the shorter "per day" text).
 - **Text colour** (heuristic-evaluation fix): Figma's grey text is black everywhere, phone and slate, unless its background is dark. On the phone, small white text on the sky-blue accent (the home screen's "slate connected" pill, the selected slate card, the small "connect" and "invite" pills) is black too, like Figma's big accent buttons. Dimmed states use opacity, so they still read as dimmed.
@@ -158,6 +160,7 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 | `Assets/Figma/Mid-Fi--Copy/*.uxml` | Screens imported by the UI Toolkit Connector for Figma. Each UXML is one Figma step frame, with phone and slate side by side. |
 | `Runtime/PebbleFlow.g.cs`, `PebbleNodes.g.cs` | Generated from Figma: 74 boards, 104 taps, 39 timers, variable defaults, visibility and text bindings, fonts, 100 layout gaps, 788 text box heights, and named element paths. |
 | `Runtime/PebbleHifi.cs` | Hi-fi changes applied on top of the generated flow: timer, canvas, drawing preview, my garden, slates, status bar, pebble flight, cairn, Figma layout fixes and hit testing. |
+| `Art/HD/` | The team's HD drawings, placed to fit Figma's traced-art frames (see "Hand-drawn art"). |
 | `Runtime/PebbleFigmaArt.cs` | Figma art the importer lost: the slate link glyphs, 19's pebbles and legend, and dashed borders. |
 | `Runtime/PebbleNode.cs` | Flow state for one device (local, host or client): board, variables, strokes, timer. |
 | `Runtime/PebbleNet.cs` | TCP host and client on port 47147, with newline-delimited JSON messages. |

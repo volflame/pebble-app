@@ -153,7 +153,16 @@ namespace Pebble.Prototype
             yield return Until(() => phone.Board == "04-home", 3f);
             yield return Wait(0.3f);
             Tap(phone, "tile: pick a prompt", Check);
+            yield return null;
+            yield return null;
+            var pushIn = phone.Views[0].Current?.Layer.resolvedStyle.translate.x ?? 0f;
+            Check(pushIn > 1f, $"a tap pushes the phone's next screen in from the right ({pushIn:0} px in)");
+            yield return Until(() => slate.Board == "05-pick-a-prompt", 2f);
+            yield return null;
+            var slateShift = slate.Views[0].Current?.Layer.resolvedStyle.translate.x ?? 1f;
+            Check(Mathf.Abs(slateShift) < 0.5f, $"the slate's unchanged 'connected!' screen doesn't slide ({slateShift:0} px)");
             yield return Wait(0.5f);
+            Check(Mathf.Abs(phone.Views[0].Current?.Layer.resolvedStyle.translate.x ?? 1f) < 0.5f, "the push lands the new screen in place");
             {
                 var pickCells = new[] { 1, 2, 3, 4 }.Select(i => Element(phone, "btn: pebble " + i)).ToArray();
                 var pickScreen = phone.Views[0].Screen.worldBound;
@@ -182,6 +191,10 @@ namespace Pebble.Prototype
             Tap(phone, "btn: back", Check);
             yield return Until(() => phone.Board == "05-pick-a-prompt", 3f);
             Check(phone.Board == "05-pick-a-prompt", "the back arrow on 'nice pick.' returns to pick a prompt");
+            yield return null;
+            yield return null;
+            var pushBack = phone.Views[0].Current?.Layer.resolvedStyle.translate.x ?? 0f;
+            Check(pushBack < -1f, $"going back pushes the screen in from the left ({pushBack:0} px)");
             yield return Wait(0.4f);
             Tap(phone, "btn: pebble 3", Check);
             yield return Wait(0.8f);

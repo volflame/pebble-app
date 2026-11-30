@@ -69,6 +69,10 @@ namespace Pebble.Prototype
         float afterDue = -1f;
         Board afterBoard;
         float lastFade;
+        /// <summary>How the current board was reached: taps push (back taps push back), timed steps fade.</summary>
+        ScreenTransition lastTransition, tapTransition;
+        /// <summary>The board shown before the current one (going there again is going back).</summary>
+        string previousBoard;
         int seq;
         bool dirty, inAction;
         string pendingBoard;
@@ -190,7 +194,7 @@ namespace Pebble.Prototype
         public void Tap(string boardKey, int index)
         {
             if (boardKey != Board || !boards.TryGetValue(boardKey, out var b) || index < 0 || index >= b.Taps.Count) return;
-            if (IsAuthority) Run(b.Taps[index].Run);
+            if (IsAuthority) RunTap(b, index);
             else SendToHost(new NetMsg { t = "tap", board = boardKey, tap = index });
         }
 
@@ -680,11 +684,15 @@ namespace Pebble.Prototype
                 Debug.LogError($"[pebble] No board named '{key}'.");
                 return;
             }
+            var transition = fade > 0f ? tapTransition : ScreenTransition.Fade;
+            if (transition == ScreenTransition.Push && key == previousBoard) transition = ScreenTransition.Back;
+            previousBoard = Board;
             Board = key;
             lastFade = fade;
+            lastTransition = transition;
             seq++;
             Schedule(board, fade);
-            foreach (var v in Views) v.Show(board, fade);
+            foreach (var v in Views) v.Show(board, fade, transition);
             dirty = true;
         }
 
@@ -700,6 +708,16 @@ namespace Pebble.Prototype
                 afterBoard = null;
                 afterDue = -1f;
             }
+        }
+
+        /// <summary>A tap's action: any screen change it makes pushes (back if the button says "back").</summary>
+        void RunTap(Board b, int index)
+        {
+            var tap = b.Taps[index];
+            tapTransition = tap.Name != null && tap.Name.IndexOf("back", StringComparison.OrdinalIgnoreCase) >= 0
+                ? ScreenTransition.Back : ScreenTransition.Push;
+            try { Run(tap.Run); }
+            finally { tapTransition = ScreenTransition.Fade; }
         }
 
         void Run(Action<IFlow> action)
@@ -758,6 +776,7 @@ namespace Pebble.Prototype
                 seq = seq,
                 board = Board,
                 fade = lastFade,
+                nav = (int)lastTransition,
                 timerLeft = TimerLeft,
                 timerTotal = TimerTotal,
                 timerOn = TimerOn,
@@ -896,7 +915,7 @@ namespace Pebble.Prototype
                 switch (m.t)
                 {
                     case "tap":
-                        if (m.board == Board && boards.TryGetValue(Board, out var b) && m.tap >= 0 && m.tap < b.Taps.Count) Run(b.Taps[m.tap].Run);
+                        if (m.board == Board && boards.TryGetValue(Board, out var b) && m.tap >= 0 && m.tap < b.Taps.Count) RunTap(b, m.tap);
                         break;
                     case "stroke":
                         AddStroke(m.stroke);
@@ -960,9 +979,11 @@ namespace Pebble.Prototype
 
             if (!string.IsNullOrEmpty(m.board) && m.board != Board && boards.TryGetValue(m.board, out var board))
             {
+                previousBoard = Board;
                 Board = m.board;
                 lastFade = m.fade;
-                foreach (var v in Views) v.Show(board, m.fade);
+                lastTransition = (ScreenTransition)m.nav;
+                foreach (var v in Views) v.Show(board, m.fade, lastTransition);
             }
             else RefreshViews();
         }

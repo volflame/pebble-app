@@ -30,6 +30,8 @@ namespace Pebble.Prototype
         public int seq;
         public string board;
         public float fade;
+        /// <summary>How the board was reached (<see cref="ScreenTransition"/>).</summary>
+        public int nav;
         public int tap = -1;
         public string[] keys;
         public string[] vals;
