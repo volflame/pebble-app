@@ -18,7 +18,7 @@
             <ui:VisualElement style="height: 24px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
             <ui:VisualElement style="display: flex; height: 44px; align-items: center; flex-shrink: 0; align-self: stretch; flex-direction: row;">
                 <ui:VisualElement style="display: flex; width: 62px; height: 44px; justify-content: center; align-items: center; flex-shrink: 0; flex-direction: row;">
-                    <ui:VisualElement style="width: 62px; height: 40px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-da21f732054d5fe6532e881c3898b94a-2265.svg?fileID=7388822144124034973&amp;guid=bf340ffe8c54d4bb3945bec02686933a&amp;type=3#img-da21f732054d5fe6532e881c3898b94a-2265&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="width: 62px; height: 40px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/back-arrow-2.png?fileID=2800000&amp;guid=82544ee8c4004fcfbbe407276532e85f&amp;type=3#back-arrow-2&quot;); -unity-background-scale-mode: scale-to-fit;" />
                 </ui:VisualElement>
                 <ui:Label text="milestones" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 26px; white-space: nowrap;" />
             </ui:VisualElement>
@@ -29,8 +29,8 @@
                 <ui:Label text="see past milestones" class="unity-label" style="flex-shrink: 0; color: #FFF; font-size: 22px; white-space: nowrap;" />
             </ui:VisualElement>
             <ui:VisualElement style="width: 300px; height: 330px; position: absolute; left: 50%; margin-left: -150px; bottom: 121px;">
-                <ui:VisualElement class="stone-b" style="width: 230px; height: 115.638px; position: absolute; left: 35px; top: 206px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-b62ef27d799e51119d1134a48008df4a-8512.svg?fileID=7388822144124034973&amp;guid=c2522e78bd40049f19f6a0d63179ced0&amp;type=3#img-b62ef27d799e51119d1134a48008df4a-8512&quot;); -unity-background-scale-mode: scale-to-fit;" />
-                <ui:VisualElement class="stone-a" style="width: 176px; height: 115.631px; position: absolute; left: 70px; top: 107px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-84f11264ba5253229f81c625b4d37745-8045.svg?fileID=7388822144124034973&amp;guid=5de7d37ec83564fabbdcb19d320fd891&amp;type=3#img-84f11264ba5253229f81c625b4d37745-8045&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                <ui:VisualElement class="stone-b" style="width: 230px; height: 115.638px; position: absolute; left: 35px; top: 206px; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/stone-flat.png?fileID=2800000&amp;guid=f19567a1c9214395aa7e3a696f7bed53&amp;type=3#stone-flat&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                <ui:VisualElement class="stone-a" style="width: 176px; height: 115.631px; position: absolute; left: 70px; top: 107px; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/stone-round-2.png?fileID=2800000&amp;guid=fc1a1e4112bf4954b570959e752639d4&amp;type=3#stone-round-2&quot;); -unity-background-scale-mode: scale-to-fit;" />
                 <ui:VisualElement class="stone-b" style="display: none; width: 200px; height: 100.555px; position: absolute; left: 44px; top: 22px;">
                     <ui:VisualElement style="overflow: hidden; position: absolute; left: 0%; right: 0%; top: 0%; bottom: 0%;">
                         <ui:VisualElement style="position: absolute; left: 0%; right: 0.185%; top: 0%; bottom: 0.368%; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1gtr4tr1pqv7bv0qk09dt001mrio-149.png?fileID=2800000&amp;guid=7f1d01d289837437995bd31c89d0d8c6&amp;type=3#img-1gtr4tr1pqv7bv0qk09dt001mrio-149&quot;); -unity-background-scale-mode: scale-to-fit;" />

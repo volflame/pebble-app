@@ -10,7 +10,7 @@
             </ui:VisualElement>
             <ui:VisualElement style="height: 24px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
             <ui:VisualElement style="display: flex; height: 44px; align-items: center; flex-shrink: 0; align-self: stretch; flex-direction: row;">
-                <ui:VisualElement style="width: 62px; height: 44px; flex-shrink: 0; flex-direction: row; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-07b1922ba03b151cbd925b78c8bb57aa-2270.svg?fileID=7388822144124034973&amp;guid=a24f16594308b49a38e773b67f47daa1&amp;type=3#img-07b1922ba03b151cbd925b78c8bb57aa-2270&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                <ui:VisualElement style="width: 62px; height: 44px; flex-shrink: 0; flex-direction: row; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/back-arrow.png?fileID=2800000&amp;guid=829fa6cbf02b4077904d96d4a57e5492&amp;type=3#back-arrow&quot;); -unity-background-scale-mode: scale-to-fit;" />
                 <ui:Label text="invite to a garden" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 26px; white-space: nowrap;" />
             </ui:VisualElement>
             <ui:VisualElement style="height: 12px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />

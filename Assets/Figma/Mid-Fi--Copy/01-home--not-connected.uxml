@@ -57,7 +57,7 @@
                     </ui:VisualElement>
                     <ui:VisualElement style="display: flex; flex-direction: column; align-items: center; flex-grow: 1; flex-shrink: 0; flex-basis: 0px;">
                         <ui:VisualElement style="height: 128px; flex-shrink: 0; align-self: stretch; border-radius: 24px; border-width: 3px; border-color: #2B2A28; overflow: hidden; background-color: #FF8D73;">
-                            <ui:VisualElement style="width: 118px; height: 86.231px; position: absolute; left: 21px; top: 18px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-66b4dc789a8b6c4428e31743a15ff8a8-7324.svg?fileID=7388822144124034973&amp;guid=aeb2f20cc126b42acbeb3075ee8ff151&amp;type=3#img-66b4dc789a8b6c4428e31743a15ff8a8-7324&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                            <ui:VisualElement style="width: 118px; height: 86.231px; position: absolute; left: 21px; top: 18px; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/slate.png?fileID=2800000&amp;guid=dfb4225e96704bc8884b57f2e51f2acf&amp;type=3#slate&quot;); -unity-background-scale-mode: scale-to-fit;" />
                             <ui:VisualElement style="overflow: hidden; position: absolute; left: -3px; right: -3px; top: -3px; bottom: -3px;" />
                         </ui:VisualElement>
                         <ui:Label text="slate settings" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 18px; -unity-text-align: middle-center; white-space: nowrap;" />

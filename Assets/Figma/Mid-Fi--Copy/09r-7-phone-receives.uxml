@@ -15,7 +15,7 @@
             <ui:VisualElement style="height: 24px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
         </ui:VisualElement>
         <ui:VisualElement class="s07-sent-back" style="position: absolute; left: 680px; top: 133px;">
-            <ui:VisualElement style="width: 860px; height: 668px; position: absolute; left: 167px; top: 120px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-a3ef0d79b4b9d0462e0005eb489cc1ec-9982.svg?fileID=7388822144124034973&amp;guid=114db968f6758498aae12daf1627d089&amp;type=3#img-a3ef0d79b4b9d0462e0005eb489cc1ec-9982&quot;); -unity-background-scale-mode: scale-to-fit;" />
+            <ui:VisualElement style="width: 860px; height: 668px; position: absolute; left: 167px; top: 120px; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/rainbow-slate.png?fileID=2800000&amp;guid=4d68c1395ee949f29230e8307ed5de23&amp;type=3#rainbow-slate&quot;); -unity-background-scale-mode: scale-to-fit;" />
             <ui:Label text="your drawing is on your phone" class="unity-label" style="color: #8A8784; font-size: 30px; -unity-text-align: middle-center; white-space: nowrap; position: absolute; left: 379px; top: 760px;" />
             <ui:VisualElement style="width: 250px; height: 250px; overflow: hidden; opacity: 0; position: absolute; left: 687px; top: 425px;">
                 <ui:VisualElement style="width: 250px; height: 223px; overflow: hidden; position: absolute; left: 0px; top: 14px;">

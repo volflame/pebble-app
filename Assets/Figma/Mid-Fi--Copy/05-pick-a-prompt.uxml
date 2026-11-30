@@ -19,7 +19,7 @@
             <ui:VisualElement style="height: 24px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
             <ui:VisualElement style="display: flex; height: 44px; align-items: center; flex-shrink: 0; align-self: stretch; flex-direction: row;">
                 <ui:VisualElement style="display: flex; width: 62px; height: 44px; justify-content: center; align-items: center; flex-shrink: 0; flex-direction: row;">
-                    <ui:VisualElement style="width: 62px; height: 40px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-9c249c5be3d5f74dc4e17c79563813f5-2236.svg?fileID=7388822144124034973&amp;guid=d0df634216fc2474aa75ef8916d48d48&amp;type=3#img-9c249c5be3d5f74dc4e17c79563813f5-2236&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="width: 62px; height: 40px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/back-arrow-2.png?fileID=2800000&amp;guid=82544ee8c4004fcfbbe407276532e85f&amp;type=3#back-arrow-2&quot;); -unity-background-scale-mode: scale-to-fit;" />
                 </ui:VisualElement>
                 <ui:Label text="pick a prompt" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 26px; white-space: nowrap;" />
             </ui:VisualElement>
@@ -29,18 +29,18 @@
             <ui:VisualElement style="display: flex; flex-direction: column; align-items: flex-start; flex-shrink: 0; align-self: stretch;">
                 <ui:VisualElement style="display: flex; align-items: flex-start; flex-shrink: 0; align-self: stretch; flex-direction: row;">
                     <ui:VisualElement style="display: flex; height: 160px; justify-content: center; align-items: center; flex-grow: 1; flex-shrink: 0; flex-basis: 0px; flex-direction: row;">
-                        <ui:VisualElement style="width: 150px; height: 134px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-c7df595bbe6cdfa7406f4391d7ac20ed-7239.svg?fileID=7388822144124034973&amp;guid=f9612c97727164cd882f0361e78a9631&amp;type=3#img-c7df595bbe6cdfa7406f4391d7ac20ed-7239&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                        <ui:VisualElement style="width: 150px; height: 134px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/pebble-star-4.png?fileID=2800000&amp;guid=4db5ecbb95034e4e844a8a1463ac35c2&amp;type=3#pebble-star-4&quot;); -unity-background-scale-mode: scale-to-fit;" />
                     </ui:VisualElement>
                     <ui:VisualElement style="display: flex; height: 160px; justify-content: center; align-items: center; flex-grow: 1; flex-shrink: 0; flex-basis: 0px; flex-direction: row;">
-                        <ui:VisualElement style="width: 98px; height: 150px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-4a0212dcab65d4b532fbd7fb92df100b-5459.svg?fileID=7388822144124034973&amp;guid=856ed230cd08c47268441776baf71822&amp;type=3#img-4a0212dcab65d4b532fbd7fb92df100b-5459&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                        <ui:VisualElement style="width: 98px; height: 150px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/pebble-ghost.png?fileID=2800000&amp;guid=4bc76975d6804466b0ad9c1295b4132b&amp;type=3#pebble-ghost&quot;); -unity-background-scale-mode: scale-to-fit;" />
                     </ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement style="display: flex; align-items: flex-start; flex-shrink: 0; align-self: stretch; flex-direction: row;">
                     <ui:VisualElement style="display: flex; height: 160px; justify-content: center; align-items: center; flex-grow: 1; flex-shrink: 0; flex-basis: 0px; flex-direction: row;">
-                        <ui:VisualElement style="width: 104px; height: 150px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-1baf545ab28a559a8bdc00ed9aff4b1c-6519.svg?fileID=7388822144124034973&amp;guid=62218884acf734b42b1ef2e1965a316e&amp;type=3#img-1baf545ab28a559a8bdc00ed9aff4b1c-6519&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                        <ui:VisualElement style="width: 104px; height: 150px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/pebble-kite.png?fileID=2800000&amp;guid=addc602fe3f945ce9595a92ceb755404&amp;type=3#pebble-kite&quot;); -unity-background-scale-mode: scale-to-fit;" />
                     </ui:VisualElement>
                     <ui:VisualElement style="display: flex; height: 160px; justify-content: center; align-items: center; flex-grow: 1; flex-shrink: 0; flex-basis: 0px; flex-direction: row;">
-                        <ui:VisualElement style="width: 150px; height: 108px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-0776f14f66594c34937631e8f77b5b7d-7448.svg?fileID=7388822144124034973&amp;guid=e5dbf3cc4f35b41adb2f4c243e98e1e9&amp;type=3#img-0776f14f66594c34937631e8f77b5b7d-7448&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                        <ui:VisualElement style="width: 150px; height: 108px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/pebble-blob.png?fileID=2800000&amp;guid=7892fd79bcd74b3d80d1022bdcf44d5c&amp;type=3#pebble-blob&quot;); -unity-background-scale-mode: scale-to-fit;" />
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>

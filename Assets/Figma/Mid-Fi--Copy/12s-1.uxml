@@ -9,7 +9,7 @@
                 <ui:Label text="3:00" class="unity-label" style="flex-shrink: 0; color: #FFF; font-size: 15px; white-space: nowrap;" />
                 <ui:Label text="●●●" class="unity-label" style="flex-shrink: 0; color: #FFF; font-size: 15px; white-space: nowrap;" />
             </ui:VisualElement>
-            <ui:VisualElement style="width: 112px; height: 64px; position: absolute; left: 166px; top: 568px; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-9c139ba2c0ed556ce5109db6edbb3435-2485.svg?fileID=7388822144124034973&amp;guid=173786e8a66d94eec8f15bc7a3e23df1&amp;type=3#img-9c139ba2c0ed556ce5109db6edbb3435-2485&quot;); -unity-background-scale-mode: scale-to-fit;" />
+            <ui:VisualElement style="width: 112px; height: 64px; position: absolute; left: 166px; top: 568px; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/stone-round-3.png?fileID=2800000&amp;guid=de557aafd2524e4483278246314ab9e3&amp;type=3#stone-round-3&quot;); -unity-background-scale-mode: scale-to-fit;" />
             <ui:VisualElement style="display: flex; padding: 10px 18px; align-items: flex-start; position: absolute; left: 50%; margin-left: -119px; top: 560px; border-radius: 20px; overflow: hidden; opacity: 0; background-color: rgba(255, 255, 255, 0.90); flex-direction: row;">
                 <ui:Label text="tap to skip your pebble" class="unity-label" style="flex-shrink: 0; color: #000; font-size: 20px; white-space: nowrap;" />
             </ui:VisualElement>

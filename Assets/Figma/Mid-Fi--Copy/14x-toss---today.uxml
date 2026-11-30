@@ -10,7 +10,7 @@
             </ui:VisualElement>
             <ui:VisualElement style="height: 24px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
             <ui:VisualElement style="display: flex; height: 44px; align-items: center; flex-shrink: 0; align-self: stretch; flex-direction: row;">
-                <ui:VisualElement style="width: 62px; height: 44px; flex-shrink: 0; flex-direction: row; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-022746689fb9e8e480c1fa1e4db9cfba-2265.svg?fileID=7388822144124034973&amp;guid=8d5519d53221b4c868d080ebca43f6ba&amp;type=3#img-022746689fb9e8e480c1fa1e4db9cfba-2265&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                <ui:VisualElement style="width: 62px; height: 44px; flex-shrink: 0; flex-direction: row; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/back-arrow.png?fileID=2800000&amp;guid=829fa6cbf02b4077904d96d4a57e5492&amp;type=3#back-arrow&quot;); -unity-background-scale-mode: scale-to-fit;" />
                 <ui:Label text="today" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 26px; white-space: nowrap;" />
                 <ui:VisualElement style="height: 100px; flex-grow: 1; flex-shrink: 0; flex-basis: 0px; overflow: hidden;" />
                 <ui:VisualElement style="display: flex; width: 92px; height: 40px; padding: 0px 14px; justify-content: center; align-items: center; flex-shrink: 0; border-radius: 20px; border-width: 2px; border-color: #CCC; background-color: #FFF; flex-direction: row;">
@@ -18,7 +18,7 @@
                 </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement style="height: 12px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
-            <ui:VisualElement style="height: 320px; flex-shrink: 0; align-self: stretch; flex-direction: column; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-dc636ed4305944df564b707ef1b1b350-9402.svg?fileID=7388822144124034973&amp;guid=8e16db993933d4c658f0281c66c75550&amp;type=3#img-dc636ed4305944df564b707ef1b1b350-9402&quot;); -unity-background-scale-mode: scale-to-fit;" />
+            <ui:VisualElement style="height: 320px; flex-shrink: 0; align-self: stretch; flex-direction: column; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/muscular-butterfly-4.png?fileID=2800000&amp;guid=313e2c7146ac42d8bad0e2fe01c6b5c4&amp;type=3#muscular-butterfly-4&quot;); -unity-background-scale-mode: scale-to-fit;" />
             <ui:VisualElement style="height: 18px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
             <ui:Label text="draw a muscular butterfly" class="unity-label" style="flex-shrink: 0; align-self: stretch; color: #2B2A28; font-size: 26px; white-space: normal;" />
             <ui:VisualElement style="height: 6px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
@@ -35,10 +35,10 @@
                 <ui:VisualElement style="width: 10px; height: 6px; flex-shrink: 0; overflow: hidden;" />
                 <ui:VisualElement style="display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; align-self: stretch; overflow: hidden; flex-direction: row;">
                     <ui:VisualElement style="display: flex; width: 96px; height: 64px; justify-content: center; align-items: center; flex-shrink: 0; overflow: hidden; flex-direction: row;">
-                        <ui:VisualElement style="width: 84px; height: 54px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-57bba229a804774ea282779551583496-2238.svg?fileID=7388822144124034973&amp;guid=90f88407f8bbb4e1a9c147eda909a31a&amp;type=3#img-57bba229a804774ea282779551583496-2238&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                        <ui:VisualElement style="width: 84px; height: 54px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/back-arrow-2.png?fileID=2800000&amp;guid=82544ee8c4004fcfbbe407276532e85f&amp;type=3#back-arrow-2&quot;); -unity-background-scale-mode: scale-to-fit;" />
                     </ui:VisualElement>
                     <ui:VisualElement style="display: flex; width: 96px; height: 92px; justify-content: center; align-items: center; flex-shrink: 0; overflow: hidden; flex-direction: row;">
-                        <ui:VisualElement style="width: 92px; height: 88px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-5e35035873f6a5c572b9df0d167a9758-2468.svg?fileID=7388822144124034973&amp;guid=964232a0dc1084101b9740e5680de951&amp;type=3#img-5e35035873f6a5c572b9df0d167a9758-2468&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                        <ui:VisualElement style="width: 92px; height: 88px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/checkbox-2.png?fileID=2800000&amp;guid=0a5463de1d0e48419d3cf381c28f56b1&amp;type=3#checkbox-2&quot;); -unity-background-scale-mode: scale-to-fit;" />
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>

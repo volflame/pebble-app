@@ -11,7 +11,7 @@
     position: absolute;
     left: 167px;
     top: 120px;
-    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-eb3c9a7109f8f643136b526a1cf33613-9979.svg?fileID=7388822144124034973&guid=e81640cf6c2564e5a81df992e5195aac&type=3#img-eb3c9a7109f8f643136b526a1cf33613-9979");
+    background-image: url("project://database/Assets/Prototype/Art/HD/rainbow-slate.png?fileID=2800000&guid=4d68c1395ee949f29230e8307ed5de23&type=3#rainbow-slate");
     -unity-background-scale-mode: scale-to-fit;
 }
 
@@ -31,7 +31,7 @@
     position: absolute;
     left: 498px;
     top: 283px;
-    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-fdb8c9c8a8c9851a9249a8a7e59b1e75-7239.svg?fileID=7388822144124034973&guid=1e557dff38b3542c8b4b007f83009917&type=3#img-fdb8c9c8a8c9851a9249a8a7e59b1e75-7239");
+    background-image: url("project://database/Assets/Prototype/Art/HD/pebble-star.png?fileID=2800000&guid=9cbd62f247924a2a8f0ea668f5550bda&type=3#pebble-star");
     -unity-background-scale-mode: scale-to-fit;
 }
 

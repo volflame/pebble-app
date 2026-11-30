@@ -70,7 +70,7 @@
     flex-shrink: 0;
     align-self: stretch;
     flex-direction: column;
-    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-84c149eec791bedffac73d3a32af0e41-9399.svg?fileID=7388822144124034973&guid=980390fdfb7a6404e8ea6b70483ab21e&type=3#img-84c149eec791bedffac73d3a32af0e41-9399");
+    background-image: url("project://database/Assets/Prototype/Art/HD/muscular-butterfly.png?fileID=2800000&guid=1bc454f8d0d34b42b79f08abd88baf70&type=3#muscular-butterfly");
     -unity-background-scale-mode: scale-to-fit;
 }
 

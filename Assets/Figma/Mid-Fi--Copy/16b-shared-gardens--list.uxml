@@ -11,7 +11,7 @@
             <ui:VisualElement style="height: 24px; flex-shrink: 0; align-self: stretch; overflow: hidden;" />
             <ui:VisualElement style="display: flex; height: 44px; align-items: center; flex-shrink: 0; align-self: stretch; overflow: hidden; flex-direction: row;">
                 <ui:VisualElement style="display: flex; width: 62px; height: 44px; justify-content: center; align-items: center; flex-shrink: 0; overflow: hidden; flex-direction: row;">
-                    <ui:VisualElement style="width: 62px; height: 40px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-4fd673e92e25fccc0d2c24f08c8bcdae-2270.svg?fileID=7388822144124034973&amp;guid=c6b28f2c2e8f446349bb12d514cd5840&amp;type=3#img-4fd673e92e25fccc0d2c24f08c8bcdae-2270&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                    <ui:VisualElement style="width: 62px; height: 40px; flex-shrink: 0; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/back-arrow-2.png?fileID=2800000&amp;guid=82544ee8c4004fcfbbe407276532e85f&amp;type=3#back-arrow-2&quot;); -unity-background-scale-mode: scale-to-fit;" />
                 </ui:VisualElement>
                 <ui:Label text="shared gardens" class="unity-label" style="flex-shrink: 0; color: #000; font-size: 26px; white-space: nowrap;" />
             </ui:VisualElement>

@@ -54,7 +54,7 @@
                         <ui:Label text="milestones" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 18px; -unity-text-align: middle-center; white-space: nowrap;" />
                     </ui:VisualElement>
                     <ui:VisualElement style="display: flex; flex-direction: column; align-items: center; flex-grow: 1; flex-shrink: 0; flex-basis: 0px;">
-                        <ui:VisualElement style="height: 128px; flex-shrink: 0; align-self: stretch; background-image: url(&quot;project://database/Assets/Figma/Mid-Fi--Copy/images/img-797e0365b6af3ba0106fac732272ba5a-7626.svg?fileID=7388822144124034973&amp;guid=90f358e61e999490bacdb6f6b8bfe8e5&amp;type=3#img-797e0365b6af3ba0106fac732272ba5a-7626&quot;); -unity-background-scale-mode: scale-to-fit;" />
+                        <ui:VisualElement style="height: 128px; flex-shrink: 0; align-self: stretch; background-image: url(&quot;project://database/Assets/Prototype/Art/HD/slate-3.png?fileID=2800000&amp;guid=3135d833835046ea98818d51495de6f7&amp;type=3#slate-3&quot;); -unity-background-scale-mode: scale-to-fit;" />
                         <ui:Label text="slate settings" class="unity-label" style="flex-shrink: 0; color: #2B2A28; font-size: 18px; -unity-text-align: middle-center; white-space: nowrap;" />
                     </ui:VisualElement>
                 </ui:VisualElement>

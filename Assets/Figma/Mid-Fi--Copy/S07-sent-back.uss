@@ -11,7 +11,7 @@
     position: absolute;
     left: 167px;
     top: 120px;
-    background-image: url("project://database/Assets/Figma/Mid-Fi--Copy/images/img-eb3c9a7109f8f643136b526a1cf33613-9979.svg?fileID=7388822144124034973&guid=e81640cf6c2564e5a81df992e5195aac&type=3#img-eb3c9a7109f8f643136b526a1cf33613-9979");
+    background-image: url("project://database/Assets/Prototype/Art/HD/rainbow-slate.png?fileID=2800000&guid=4d68c1395ee949f29230e8307ed5de23&type=3#rainbow-slate");
     -unity-background-scale-mode: scale-to-fit;
 }
 
