@@ -36,8 +36,6 @@ namespace Pebble.Prototype
         [SerializeField] Font poetsenOne;
         [Tooltip("Role in the Editor and desktop builds while the saved role is Auto.")]
         [SerializeField] PebbleRole desktopRole = PebbleRole.Both;
-        [Tooltip("Briefly highlight tappable areas when a tap misses, like Figma's prototype player.")]
-        [SerializeField] bool flashHotspotsOnMiss = true;
 
         static readonly Color Ink = new Color32(0x2B, 0x2A, 0x28, 0xFF);
         static readonly Color Muted = new Color32(0x8A, 0x87, 0x84, 0xFF);
@@ -332,17 +330,6 @@ namespace Pebble.Prototype
             ShowHotspots = !ShowHotspots;
             if (hotspotsButton != null) hotspotsButton.text = ShowHotspots ? "Hide hotspots" : "Show hotspots";
             foreach (var v in views) v.ShowHotspots(ShowHotspots);
-        }
-
-        public void OnMiss()
-        {
-            if (!flashHotspotsOnMiss || ShowHotspots || views.Count == 0) return;
-            foreach (var v in views) v.ShowHotspots(true);
-            views[0].Screen.schedule.Execute(() =>
-            {
-                if (ShowHotspots) return;
-                foreach (var v in views) v.ShowHotspots(false);
-            }).ExecuteLater(600);
         }
 
         public void ApplyFonts(BoardView view)

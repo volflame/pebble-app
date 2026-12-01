@@ -22,7 +22,7 @@ By default the Editor shows both devices side by side and shares one state with 
 
 The chrome buttons do the following:
 - **Restart** resets every variable.
-- **Hotspots** outlines everything you can tap. A tap that misses flashes them, like in Figma.
+- **Hotspots** outlines everything you can tap. (A tap that misses does nothing; Figma's flash of the hotspots is gone.)
 - **Wizard** opens the operator panel.
 
 **Pebble ▸ Run Sync Self-Test** plays the full loop over real TCP and logs `[pebble] selftest ok/FAIL` to the Console. The loop is: connect, pair, prompt, draw (drag and stroke sync, undo), timer runs out, +1 min, +2 min, done, keep, then a disconnect with standalone slate and reconnect. It also walks keep → my garden → today's pebble → drawing detail → pooled view → toss. It also checks the one-extension rule, does a second drawing the same day (a second stone and pebble), grows a 20-drawing garden, and checks that only the pebbles scroll. With a second iPad connected, it switches slates, unpairs and re-pairs on slate settings. It saves and restores this machine's cairn, garden and "my slates". It saves screenshots to `Logs/selftest-*.png`. Unity has to be the frontmost app while the test runs, or Play mode stalls.

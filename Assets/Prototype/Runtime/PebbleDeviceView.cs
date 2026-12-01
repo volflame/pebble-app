@@ -62,7 +62,6 @@ namespace Pebble.Prototype
             Screen.style.height = Size.y;
             Screen.style.overflow = Overflow.Hidden;
             Screen.style.backgroundColor = Color.white;
-            Screen.RegisterCallback<ClickEvent>(_ => player.OnMiss());
 
             if (bezel)
             {
