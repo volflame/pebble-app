@@ -127,6 +127,9 @@ namespace Pebble.Prototype
             // Home: "pick a prompt", the main thing to do, sits above the four tiles.
             foreach (var key in new[] { "04-home", "01-home--not-connected", "01b-connect-first" })
                 boards[key].Decorate(new MoveFirstDecorator(new[] { 0, 0, 7 }, 2, "pick a prompt"));
+            // Home: a header bar behind the status bar, "pebble." and the slate pill.
+            foreach (var key in new[] { "04-home", "01-home--not-connected", "01b-connect-first" })
+                boards[key].Decorate(new HeaderBarDecorator(new[] { 0, 0, 0 }, new[] { 0, 0, 3 }, new[] { 0, 0, 4 }));
 
             // The phone's real status bar replaces Figma's "3:00 ●●●" row.
             foreach (var b in boards.Values) b.Decorate(StatusBar);
@@ -224,18 +227,22 @@ namespace Pebble.Prototype
             for (var i = 0; i < toggleRows.Length; i++)
             {
                 var key = toggleVars[i];
-                // The nudge and quiet-hours names open their time editors (PebbleHifi.Settings), so only their switch toggles.
+                // Only the nudge and quiet-hours switches toggle; their rows also hold their times (PebbleHifi.Settings).
                 settings.OnTap(toggleNames[i], i < 2 ? Append(toggleRows[i], 1) : toggleRows[i], f => f.Set(key, !f.B(key)));
             }
             foreach (var key in new[] { "01-home--not-connected", "01b-connect-first" })
                 Replace(boards, key, "tile: slate & timer", f => f.Go("22-slate---timer", 0.25f));
             boards["22b-slate-settings--not-connected"].After(0f, f => f.Go("22-slate---timer", 0f));
 
-            // A kept drawing's detail: the day it was drawn as the title, and the date, time of day and minutes it had.
+            // A kept drawing's detail: the top bar has just the back arrow. Under the drawing, a white box holds its
+            // prompt and then the date, time of day and timer it had; "toss it" sits at the bottom of the screen.
             foreach (var key in new[] { "14-drawing-detail", "14x-toss---today" })
             {
-                boards[key].Decorate(new LabelDecorator("today", (n, figma) => n.SelectedDrawing == null ? figma : DayName(n.SelectedDrawing.When, n.Now)));
-                boards[key].Decorate(new LabelDecorator("3 min · only you", (n, figma) => n.SelectedDrawing == null ? figma : Caption(n.SelectedDrawing)));
+                boards[key].Decorate(new LabelDecorator(PebbleNode.Prompt, (n, figma) =>
+                    string.IsNullOrEmpty(n.SelectedDrawing?.prompt) ? figma : n.SelectedDrawing.prompt));
+                boards[key].Decorate(new LabelDecorator("3 min · only you", (n, figma) => n.SelectedDrawing == null ? figma : DetailCaption(n.SelectedDrawing)));
+                boards[key].Decorate(new DetailBoxDecorator(new[] { 0, 0, 3, 1 }, new[] { 0, 0, 3, 3 }, new[] { 0, 0, 7 },
+                    new[] { 0, 0, 8 }, new[] { 0, 0, 9 }, new[] { 0, 0, 12 }));
             }
 
             // Milestones: one stone per drawing finished (kept or skipped), any number a day. The new stone falls
@@ -597,6 +604,19 @@ namespace Pebble.Prototype
         /// <summary>A kept drawing's caption: date, time of day and minutes, e.g. "thu, nov 19 · 8:12 pm · 3 min".</summary>
         public static string Caption(PebbleNode.KeptDrawing d) =>
             d.When.ToString("ddd, MMM d · h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant() + $" · {d.minutes} min";
+
+        /// <summary>
+        /// A kept drawing's details in its text box, one per line: date, time of day, and the timer it had
+        /// ("3 min timer + 1 min extra"). Drawings kept before the timer was recorded show their total minutes.
+        /// </summary>
+        public static string DetailCaption(PebbleNode.KeptDrawing d)
+        {
+            var timer = d.timer > 0
+                ? $"{d.timer} min timer" + (d.minutes > d.timer ? $" + {d.minutes - d.timer} min extra" : string.Empty)
+                : $"{d.minutes} min";
+            return d.When.ToString("ddd, MMM d", CultureInfo.InvariantCulture).ToLowerInvariant() + "\n"
+                   + d.When.ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant() + "\n" + timer;
+        }
 
         static string ShortPrompt(string prompt) =>
             prompt != null && prompt.StartsWith("draw a ", StringComparison.Ordinal) ? prompt.Substring(7) : prompt;
@@ -1558,6 +1578,130 @@ namespace Pebble.Prototype
             }
         }
 
+        /// <summary>
+        /// 14, a kept drawing: the top bar keeps only the back arrow (the day title is hidden and "toss it" moves to the
+        /// bottom of the screen, centred). Under the drawing, the prompt, a small gap and the details caption go into a
+        /// white, round-cornered box; Figma's one-line text boxes become auto height so a long prompt and the three
+        /// detail lines fit.
+        /// </summary>
+        sealed class DetailBoxDecorator : IBoardDecorator
+        {
+            const float Radius = 16f, PadY = 16f, PadX = 18f;
+            readonly int[] title, toss, prompt, gap, caption, bottom;
+
+            public DetailBoxDecorator(int[] title, int[] toss, int[] prompt, int[] gap, int[] caption, int[] bottom)
+            {
+                this.title = title;
+                this.toss = toss;
+                this.prompt = prompt;
+                this.gap = gap;
+                this.caption = caption;
+                this.bottom = bottom;
+            }
+
+            public IEnumerable<int[]> Paths
+            {
+                get
+                {
+                    yield return title;
+                    yield return toss;
+                    yield return prompt;
+                    yield return gap;
+                    yield return caption;
+                    yield return bottom;
+                }
+            }
+
+            public void Attach(BoardView v)
+            {
+                if (!v.IsPhone || !(v.Get(prompt) is Label p) || !(v.Get(caption) is Label c)
+                    || !(v.Get(toss) is VisualElement t) || !(v.Get(bottom) is VisualElement end)) return;
+                var page = p.parent;
+                if (page == null || end.parent != page || t.Q<Label>()?.text != "toss it")
+                {
+                    Debug.LogWarning($"[pebble] hi-fi: {v.Board.Key} doesn't have the drawing detail layout this expects.");
+                    return;
+                }
+
+                if (v.Get(title) is VisualElement day) day.style.display = DisplayStyle.None;
+
+                t.RemoveFromHierarchy();
+                page.Insert(page.IndexOf(end), t);
+                t.style.alignSelf = Align.Center;
+                t.style.marginLeft = 0f;
+
+                var box = new VisualElement { name = "detail box", pickingMode = PickingMode.Ignore };
+                box.style.alignSelf = Align.Stretch;
+                box.style.flexShrink = 0f;
+                box.style.backgroundColor = Color.white;
+                SetBorder(box.style, 0f, Color.clear, Radius);
+                box.style.paddingTop = PadY;
+                box.style.paddingBottom = PadY;
+                box.style.paddingLeft = PadX;
+                box.style.paddingRight = PadX;
+                page.Insert(page.IndexOf(p), box);
+                box.Add(p);
+                if (v.Get(gap) is VisualElement g && g.parent == page) box.Add(g);
+                box.Add(c);
+                p.style.height = StyleKeyword.Auto;
+                c.style.height = StyleKeyword.Auto;
+            }
+
+            public void Refresh(BoardView v) { }
+        }
+
+        /// <summary>
+        /// Home's header bar: white from the top of the screen (behind the status bar) to just under "pebble." and the
+        /// slate pill, with an ink rule along its bottom like the tiles' outlines. Figma's top fade becomes the bar, so
+        /// it stays behind everything; the gap under the title row grows so "a few minutes is plenty." clears the rule.
+        /// </summary>
+        sealed class HeaderBarDecorator : IBoardDecorator
+        {
+            const float Below = 14f, Rule = 3f, Clearance = 18f;
+            static readonly Color BarColor = Color.white;
+            readonly int[] fade, title, gap;
+
+            public HeaderBarDecorator(int[] fade, int[] title, int[] gap)
+            {
+                this.fade = fade;
+                this.title = title;
+                this.gap = gap;
+            }
+
+            public IEnumerable<int[]> Paths
+            {
+                get
+                {
+                    yield return fade;
+                    yield return title;
+                    yield return gap;
+                }
+            }
+
+            public void Attach(BoardView v)
+            {
+                if (!v.IsPhone || !(v.Get(fade) is VisualElement bar) || !(v.Get(title) is VisualElement row)) return;
+                if (row.Q<Label>()?.text != "pebble.")
+                {
+                    Debug.LogWarning($"[pebble] hi-fi: {v.Board.Key} has no 'pebble.' title row at {string.Join(",", title)}.");
+                    return;
+                }
+                bar.style.backgroundImage = StyleKeyword.None;
+                bar.style.backgroundColor = BarColor;
+                bar.style.borderBottomWidth = Rule;
+                bar.style.borderBottomColor = InkColor;
+                if (v.Get(gap) is VisualElement g && g.childCount == 0 && !(g is TextElement))
+                    g.style.height = Below + Rule + Clearance;
+                row.RegisterCallback<GeometryChangedEvent>(_ =>
+                {
+                    var h = row.layout.yMax + Below + Rule;
+                    if (h > 0f && !Mathf.Approximately(bar.resolvedStyle.height, h)) bar.style.height = h;
+                });
+            }
+
+            public void Refresh(BoardView v) { }
+        }
+
         /// <summary>Moves one child of a Figma column to the top; Figma's spacing follows the new order.</summary>
         sealed class MoveFirstDecorator : IBoardDecorator
         {
@@ -1641,8 +1785,8 @@ namespace Pebble.Prototype
             static readonly int[] Note = { 0, 0, 11 };
             static readonly string[] ToggleNotes =
             {
-                "a reminder each day to make a little time to draw. tap to set the time.",
-                "no nudges during these hours. tap to change them.",
+                "a reminder each day to make a little time to draw.",
+                "no nudges during these hours.",
                 "the prompt shows on this phone too, not only on the slate"
             };
 
@@ -1671,7 +1815,7 @@ namespace Pebble.Prototype
             public VisualElement DisconnectElement(BoardView v) =>
                 v.Data.TryGetValue(this, out var o) && o is State st && st.Rows.Count > 0 ? st.Rows[0].Disconnect : null;
 
-            /// <summary>Variables named "..._off" are on by default (as Figma drew them).</summary>
+            /// <summary>Variables named "..._off" are on while false (Figma drew them on; new users start with them off).</summary>
             public static bool On(IFlow f, string variable) =>
                 variable.EndsWith("_off", StringComparison.Ordinal) ? !f.B(variable) : f.B(variable);
 
@@ -1720,6 +1864,9 @@ namespace Pebble.Prototype
                     column.style.flexDirection = FlexDirection.Column;
                     column.style.flexGrow = 1f;
                     column.style.flexShrink = 1f;
+                    // Basis 0: the row wraps (a box of times goes under the nudge and quiet-hours rows), and a long
+                    // description mustn't push the switch onto the next line.
+                    column.style.flexBasis = 0f;
                     column.style.marginRight = 12f;
                     SetPicking(column, false);
                     row.Insert(row.IndexOf(name), column);

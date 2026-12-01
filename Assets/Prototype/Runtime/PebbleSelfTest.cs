@@ -40,7 +40,8 @@ namespace Pebble.Prototype
             Check(phone.S("days") == "0", $"milestones start from 0 when the app opens ({phone.S("days")})");
             Check(PebbleNudge.FireHour(19, true, 22, 8) == 19 && PebbleNudge.FireHour(23, true, 22, 8) == 8 && PebbleNudge.FireHour(2, true, 22, 8) == 8
                   && PebbleNudge.FireHour(23, false, 22, 8) == 23 && PebbleNudge.FireHour(13, true, 12, 14) == 14 && PebbleNudge.FireHour(22, true, 22, 22) == 22
-                  && PebbleNudge.Clock(0) == "12am" && PebbleNudge.Clock(12) == "12pm" && PebbleNudge.Clock(19) == "7pm",
+                  && PebbleNudge.Clock(0) == "12am" && PebbleNudge.Clock(12) == "12pm" && PebbleNudge.Clock(19) == "7pm"
+                  && PebbleNudge.Clock(19, 5) == "7:05 pm" && PebbleNudge.Clock(0, 0) == "12:00 am" && PebbleNudge.Clock(12, 30) == "12:30 pm",
                 "the nudge moves to the end of quiet hours when it falls inside them (across midnight too)");
             // The slate starts asleep: dark, "tap to wake", and not yet introduced to the phone.
             yield return Wait(1f);
@@ -355,10 +356,17 @@ namespace Pebble.Prototype
             Click(pebble);
             yield return Until(() => phone.Board == "14-drawing-detail", 3f);
             yield return Wait(0.4f);
-            var caption = phone.Garden.Count > 0 ? PebbleHifi.Caption(phone.Garden[0]) : "none";
-            // 30 s (3 min short) + 10 s added = 4 minutes of drawing.
-            Check(FindLabel(phone, l => l.text == caption) != null && caption.EndsWith("· 4 min") && FindLabel(phone, l => l.text == "today") != null,
-                $"the pebble opens its drawing, captioned with the date and time it was drawn ({caption})");
+            var caption = phone.Garden.Count > 0 ? PebbleHifi.DetailCaption(phone.Garden[0]) : "none";
+            {
+                // 30 s (3 min short) + 10 s added: a 3-minute timer and a minute extra.
+                var details = FindLabel(phone, l => l.text == caption);
+                var promptLabel = FindLabel(phone, l => l.text == PebbleNode.Prompt);
+                var tossIt = Element(phone, "btn: toss it");
+                Check(details != null && caption.EndsWith("3 min timer + 1 min extra") && FindLabel(phone, l => l.text == "today") == null
+                      && promptLabel != null && promptLabel.parent == details.parent && promptLabel.worldBound.yMax <= details.worldBound.yMin
+                      && tossIt != null && tossIt.worldBound.yMin > details.parent.worldBound.yMax,
+                    $"the pebble opens its drawing: just the back arrow on top, its prompt then date, time and timer in a box, 'toss it' below ({caption.Replace('\n', '/')})");
+            }
             yield return Shot("detail");
 
             // Another drawing the same day: nothing blocks it, and it adds its own stone and pebble.
@@ -532,9 +540,9 @@ namespace Pebble.Prototype
             var nudgeBefore = phone.B("nudge_off");
             Tap(phone, "btn: 5 min", Check);
             Tap(phone, "switch: daily nudge", Check);
-            Tap(phone, "btn: quiet hours", Check);
+            Tap(phone, "btn: nudge time", Check);
             yield return Wait(0.4f);
-            Check(Mathf.Abs(phone.TimerDuration() - durationBefore) < 0.01f && phone.B("nudge_off") == nudgeBefore && phone.S("times_open") == string.Empty,
+            Check(Mathf.Abs(phone.TimerDuration() - durationBefore) < 0.01f && phone.B("nudge_off") == nudgeBefore && phone.S("time_edit") == string.Empty,
                 "with no slate paired, the timer, switches and times don't respond");
             var timerRow = FindLabel(phone, l => l.text == "drawing timer");
             Check(timerRow != null && DimmedAbove(timerRow), "with no slate paired, everything below 'my slates' is greyed out");
@@ -549,53 +557,94 @@ namespace Pebble.Prototype
             yield return Wait(0.4f);
             Check(timerRow == null || FindLabel(phone, l => l.text == "drawing timer") is Label t2 && !DimmedAbove(t2), "with a slate, settings are at full strength again");
 
-            // The daily nudge: the switch, its time, and quiet hours (saved, and they move the notification).
+            // The daily nudge and quiet hours: off for a new user; switched on, a box under each shows its time(s), and tapping
+            // a time opens hour, minute and am/pm wheels to change it (saved, and it moves the notification).
+            string[] nudgeKeys = { "nudge_off", "nudge_hour", "nudge_minute", "quiet_hours_off", "quiet_from", "quiet_from_minute", "quiet_to", "quiet_to_minute" };
             var savedNudge = new Dictionary<string, string>();
-            foreach (var k in new[] { "nudge_off", "nudge_hour", "quiet_hours_off", "quiet_from", "quiet_to" })
+            var varsBefore = new Dictionary<string, string>();
+            foreach (var k in nudgeKeys)
+            {
                 savedNudge[k] = PlayerPrefs.HasKey("pebble.settings." + k) ? PlayerPrefs.GetString("pebble.settings." + k) : null;
+                varsBefore[k] = phone.S(k);
+            }
+            phone.Set("nudge_off", true);
+            phone.Set("quiet_hours_off", true);
+            yield return Wait(0.3f);
+            var nudgeTime = Element(phone, "btn: nudge time");
+            Check(FindLabel(phone, l => l.text == "daily nudge") != null && FindLabel(phone, l => l.text == "quiet hours") != null
+                  && nudgeTime != null && !Shown(nudgeTime) && !Shown(Element(phone, "btn: quiet hours from")),
+                "switched off, 'daily nudge' and 'quiet hours' are just their names, with no times under them");
             Tap(phone, "switch: daily nudge", Check);
-            yield return Wait(0.2f);
-            Check(phone.B("nudge_off") != nudgeBefore && PlayerPrefs.GetString("pebble.settings.nudge_off") == (phone.B("nudge_off") ? "1" : "0"),
-                "the daily nudge switch flips and is saved");
-            Tap(phone, "switch: daily nudge", Check);
-            yield return Wait(0.2f);
-            Check(phone.B("nudge_off") == nudgeBefore, "and flips back");
-            Check(FindLabel(phone, l => l.text == "daily nudge · " + PebbleNudge.Clock(PebbleNudge.NudgeHour(phone))) != null,
-                $"the daily nudge shows its time ({PebbleNudge.Clock(PebbleNudge.NudgeHour(phone))})");
-            var hour = PebbleNudge.NudgeHour(phone);
+            yield return Wait(0.3f);
+            var shownNudge = PebbleNudge.Clock(PebbleNudge.NudgeHour(phone), PebbleNudge.MinuteOf(phone, "nudge_minute"));
+            Check(!phone.B("nudge_off") && PlayerPrefs.GetString("pebble.settings.nudge_off") == "0" && Shown(nudgeTime)
+                  && FindLabel(phone, l => l.text == shownNudge) != null && FindLabel(phone, l => l.text == "tap the time to edit") != null,
+                $"switching the daily nudge on (saved) shows its time in a box under it ({shownNudge}, tap to edit)");
             Tap(phone, "btn: nudge time", Check);
             yield return Wait(0.3f);
-            Check(phone.S("times_open") == "nudge", "tapping 'daily nudge' opens its time");
+            var hours = FindWheel(phone, "wheel: hour");
+            var minutes = FindWheel(phone, "wheel: minute");
+            var halves = FindWheel(phone, "wheel: am pm");
+            Check(phone.S("time_edit") == "nudge" && Shown(hours) && Shown(minutes) && Shown(halves)
+                  && hours.Index == (PebbleNudge.NudgeHour(phone) + 11) % 12 && minutes.Index == PebbleNudge.MinuteOf(phone, "nudge_minute"),
+                "tapping the time opens hour, minute and am/pm wheels at that time");
             yield return Shot("settings-nudge-time");
-            Tap(phone, "btn: nudge later", Check);
+            if (hours != null && minutes != null && halves != null)
+            {
+                hours.Pick(7);
+                minutes.Pick(30);
+                halves.Pick(0);
+            }
             yield return Wait(0.3f);
-            Check(PebbleNudge.NudgeHour(phone) == (hour + 1) % 24 && FindLabel(phone, l => l.text == "daily nudge · " + PebbleNudge.Clock((hour + 1) % 24)) != null
-                && PlayerPrefs.GetString("pebble.settings.nudge_hour") == ((hour + 1) % 24).ToString(),
-                $"'+' moves the nudge an hour later, shown and saved ({PebbleNudge.Clock(PebbleNudge.NudgeHour(phone))})");
-            Tap(phone, "btn: nudge earlier", Check);
-            yield return Wait(0.2f);
-            Check(PebbleNudge.NudgeHour(phone) == hour, "'−' moves it back");
-            var from = PebbleNudge.QuietFrom(phone);
-            var to = PebbleNudge.QuietTo(phone);
-            Tap(phone, "btn: quiet hours", Check);
+            Check(PebbleNudge.NudgeHour(phone) == 8 && PebbleNudge.MinuteOf(phone, "nudge_minute") == 30 && FindLabel(phone, l => l.text == "8:30 am") != null
+                  && PlayerPrefs.GetString("pebble.settings.nudge_hour") == "8" && PlayerPrefs.GetString("pebble.settings.nudge_minute") == "30",
+                "turning the wheels sets the nudge to 8:30 am, shown and saved");
+            Tap(phone, "btn: time done", Check);
             yield return Wait(0.3f);
-            Check(phone.S("times_open") == "quiet", "tapping 'quiet hours' opens its times (and closes the nudge's)");
+            Check(phone.S("time_edit") == string.Empty && !Shown(hours), "'done' closes the wheels");
+            Tap(phone, "switch: quiet hours", Check);
+            yield return Wait(0.3f);
+            Tap(phone, "btn: quiet hours from", Check);
+            yield return Wait(0.3f);
+            Check(phone.S("time_edit") == "quiet_from" && Shown(hours), "quiet hours, switched on, has a start time that opens the wheels");
             yield return Shot("settings-quiet-hours");
-            Tap(phone, "btn: quiet start earlier", Check);
-            Tap(phone, "btn: quiet end later", Check);
+            if (hours != null && minutes != null && halves != null)
+            {
+                hours.Pick(10);
+                minutes.Pick(15);
+                halves.Pick(1);
+            }
+            Tap(phone, "btn: time sheet backdrop", Check);
             yield return Wait(0.3f);
-            var quietLine = $"quiet hours · {PebbleNudge.Clock((from + 23) % 24)} – {PebbleNudge.Clock((to + 1) % 24)}";
-            Check(PebbleNudge.QuietFrom(phone) == (from + 23) % 24 && PebbleNudge.QuietTo(phone) == (to + 1) % 24 && FindLabel(phone, l => l.text == quietLine) != null,
-                $"quiet hours can be set ({quietLine})");
-            Tap(phone, "btn: quiet start later", Check);
-            Tap(phone, "btn: quiet end earlier", Check);
-            Tap(phone, "btn: quiet hours", Check);
+            Tap(phone, "btn: quiet hours to", Check);
             yield return Wait(0.3f);
-            Check(PebbleNudge.QuietFrom(phone) == from && PebbleNudge.QuietTo(phone) == to && phone.S("times_open") == string.Empty, "and set back, and closed");
+            if (hours != null && minutes != null && halves != null)
+            {
+                hours.Pick(6);
+                minutes.Pick(0);
+                halves.Pick(0);
+            }
+            Tap(phone, "btn: time done", Check);
+            yield return Wait(0.3f);
+            Check(PebbleNudge.QuietFrom(phone) == 23 && PebbleNudge.MinuteOf(phone, "quiet_from_minute") == 15 && PebbleNudge.QuietTo(phone) == 7
+                  && PebbleNudge.MinuteOf(phone, "quiet_to_minute") == 0 && FindLabel(phone, l => l.text == "11:15 pm") != null
+                  && FindLabel(phone, l => l.text == "7:00 am") != null && phone.S("time_edit") == string.Empty,
+                "quiet hours can be set, 11:15 pm to 7:00 am (tapping outside the sheet closes it too)");
+            Check(PebbleNudge.FireTime(phone) == 8 * 60 + 30, "a nudge at 8:30 am is outside those quiet hours");
+            phone.Set("nudge_hour", "6");
+            Check(PebbleNudge.FireTime(phone) == 7 * 60, "a nudge at 6:30 am waits until they end at 7:00 am");
+            Tap(phone, "switch: daily nudge", Check);
+            yield return Wait(0.3f);
+            Check(phone.B("nudge_off") && !Shown(nudgeTime), "switching the nudge off hides its time again");
             foreach (var kv in savedNudge)
             {
                 if (kv.Value == null) PlayerPrefs.DeleteKey("pebble.settings." + kv.Key);
                 else PlayerPrefs.SetString("pebble.settings." + kv.Key, kv.Value);
+            }
+            foreach (var kv in varsBefore)
+            {
+                if (kv.Key.EndsWith("_off", StringComparison.Ordinal)) phone.Set(kv.Key, kv.Value == "True");
+                else phone.Set(kv.Key, kv.Value);
             }
             PlayerPrefs.Save();
             tickingThird = false;
@@ -1107,6 +1156,21 @@ namespace Pebble.Prototype
         }
 
         /// <summary>Whether something above this element (up to its board) is greyed out.</summary>
+        static bool Shown(VisualElement e)
+        {
+            if (e == null || e.panel == null) return false;
+            for (var p = e; p != null; p = p.parent)
+                if (p.resolvedStyle.display == DisplayStyle.None) return false;
+            return true;
+        }
+
+        static PebbleHifi.TimeWheel FindWheel(PebbleNode node, string name)
+        {
+            foreach (var v in node.Views)
+                if (v.Current?.Layer.Q<PebbleHifi.TimeWheel>(name) is PebbleHifi.TimeWheel w) return w;
+            return null;
+        }
+
         static bool DimmedAbove(VisualElement e)
         {
             for (var p = e; p != null && !p.ClassListContains("pebble-board"); p = p.parent)

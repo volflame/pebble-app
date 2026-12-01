@@ -122,6 +122,10 @@ namespace Pebble.Prototype
             Vars.Clear();
             PebbleFlow.InitVariables(Vars);
             Vars["short_timers"] = shortTimers;
+            // New users start with the daily nudge, quiet hours and the prompt on the phone off.
+            Vars["nudge_off"] = true;
+            Vars["quiet_hours_off"] = true;
+            Vars["prompt_on_phone"] = false;
             // The nudge time, quiet hours and their switches are kept between launches (the phone schedules the nudge).
             if (Mode != Kind.Client) PebbleNudge.Load(Vars);
             // Milestones count the drawings actually finished (stored on this device), not Figma's sample "2".
@@ -557,6 +561,7 @@ namespace Pebble.Prototype
                 id = Guid.NewGuid().ToString("N").Substring(0, 10),
                 when = Now.ToString("s", CultureInfo.InvariantCulture),
                 minutes = Mathf.Max(1, Mathf.RoundToInt(TimerTotal / (60f * TimerScale()))),
+                timer = TimerSetting,
                 prompt = Prompt,
                 design = random.Next(2),
                 flip = random.Next(2) == 1,
@@ -603,6 +608,8 @@ namespace Pebble.Prototype
             public string when;
             /// <summary>Minutes it had: the timer setting plus any time added.</summary>
             public int minutes;
+            /// <summary>The timer setting it was drawn with (3, 5 or 10 min); 0 if kept before this was recorded.</summary>
+            public int timer;
             public string prompt;
             /// <summary>Which of Figma's two garden pebbles it looks like (0 or 1), and whether that is mirrored.</summary>
             public int design;
@@ -705,9 +712,11 @@ namespace Pebble.Prototype
         /// <summary>Length of a drawing session from the 3/5/10 min setting. "short timers" turns minutes into 10 s steps.</summary>
         public float TimerDuration()
         {
-            var minutes = B("timer10") ? 10f : B("timer5") ? 5f : 3f;
-            return minutes * 60f * TimerScale();
+            return TimerSetting * 60f * TimerScale();
         }
+
+        /// <summary>The 3/5/10 min timer setting, in minutes.</summary>
+        public int TimerSetting => B("timer10") ? 10 : B("timer5") ? 5 : 3;
 
         float TimerScale() => B("short_timers") ? 1f / 6f : 1f;
 

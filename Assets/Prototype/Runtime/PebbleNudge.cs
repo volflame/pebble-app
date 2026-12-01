@@ -13,6 +13,7 @@ namespace Pebble.Prototype
     /// The daily nudge: a real iOS notification ("pebble." · today's prompt is waiting) every day at the nudge time,
     /// moved to the end of quiet hours when it falls inside them, and cancelled when the nudge is off. Settings live in
     /// the flow variables (so settings 22 shows them) and in PlayerPrefs (so they survive a restart). The phone owns them.
+    /// The nudge and quiet hours start off; times are hours and minutes.
     /// In the Editor, "nudge in 5 s" (wizard) shows a notification banner on the phone view instead.
     /// </summary>
     public static class PebbleNudge
@@ -23,7 +24,10 @@ namespace Pebble.Prototype
         const string DailyId = "pebble.nudge.daily";
         const string TestId = "pebble.nudge.test";
         const string PrefPrefix = "pebble.settings.";
-        static readonly string[] Saved = { "nudge_off", "nudge_hour", "quiet_hours_off", "quiet_from", "quiet_to" };
+        static readonly string[] Saved =
+        {
+            "nudge_off", "nudge_hour", "nudge_minute", "quiet_hours_off", "quiet_from", "quiet_from_minute", "quiet_to", "quiet_to_minute"
+        };
 
         static string scheduled;
 
@@ -40,6 +44,18 @@ namespace Pebble.Prototype
         public static int QuietFrom(IFlow f) => HourOf(f, "quiet_from", DefaultQuietFrom);
         public static int QuietTo(IFlow f) => HourOf(f, "quiet_to", DefaultQuietTo);
 
+        /// <summary>A minute variable (0-59); times start on the hour.</summary>
+        public static int MinuteOf(IFlow f, string variable) =>
+            int.TryParse(f.S(variable), NumberStyles.Integer, CultureInfo.InvariantCulture, out var m) ? Mathf.Clamp(m, 0, 59) : 0;
+
+        /// <summary>"7:00 pm", "12:05 am".</summary>
+        public static string Clock(int hour, int minute)
+        {
+            hour = (hour % 24 + 24) % 24;
+            var h = hour % 12 == 0 ? 12 : hour % 12;
+            return $"{h}:{minute:00} {(hour < 12 ? "am" : "pm")}";
+        }
+
         /// <summary>"7pm", "12am", "10am".</summary>
         public static string Clock(int hour)
         {
@@ -47,14 +63,19 @@ namespace Pebble.Prototype
             return hour == 0 ? "12am" : hour < 12 ? hour + "am" : hour == 12 ? "12pm" : (hour - 12) + "pm";
         }
 
-        /// <summary>Whether an hour falls in quiet hours that run from <paramref name="from"/> to <paramref name="to"/> (across midnight too).</summary>
+        /// <summary>
+        /// Whether a time falls in quiet hours that run from <paramref name="from"/> to <paramref name="to"/> (across midnight
+        /// too). Hours, or minutes after midnight, as long as all three are the same.
+        /// </summary>
         public static bool InQuiet(int hour, int from, int to) =>
             from != to && (from < to ? hour >= from && hour < to : hour >= from || hour < to);
 
-        /// <summary>When the nudge goes off: its hour, or the end of quiet hours if they are on and it falls inside them.</summary>
+        /// <summary>When the nudge goes off: its time, or the end of quiet hours if they are on and it falls inside them (same units as InQuiet).</summary>
         public static int FireHour(int hour, bool quietOn, int from, int to) => quietOn && InQuiet(hour, from, to) ? to : hour;
 
-        public static int FireHour(IFlow f) => FireHour(NudgeHour(f), !f.B("quiet_hours_off"), QuietFrom(f), QuietTo(f));
+        /// <summary>When the nudge goes off, in minutes after midnight.</summary>
+        public static int FireTime(IFlow f) => FireHour(NudgeHour(f) * 60 + MinuteOf(f, "nudge_minute"), !f.B("quiet_hours_off"),
+            QuietFrom(f) * 60 + MinuteOf(f, "quiet_from_minute"), QuietTo(f) * 60 + MinuteOf(f, "quiet_to_minute"));
 
         /// <summary>Puts saved settings into a fresh set of flow variables (the phone, at every restart).</summary>
         public static void Load(Dictionary<string, object> vars)
@@ -79,16 +100,18 @@ namespace Pebble.Prototype
         public static void Sync(MonoBehaviour host, IFlow f)
         {
             var on = !f.B("nudge_off");
-            var hour = FireHour(f);
-            var want = on ? hour.ToString(CultureInfo.InvariantCulture) : "off";
+            var time = FireTime(f);
+            var hour = time / 60;
+            var minute = time % 60;
+            var want = on ? time.ToString(CultureInfo.InvariantCulture) : "off";
             if (want == scheduled) return;
             scheduled = want;
 #if UNITY_IOS && !UNITY_EDITOR
             iOSNotificationCenter.RemoveScheduledNotification(DailyId);
             if (on) host.StartCoroutine(Authorized(() => iOSNotificationCenter.ScheduleNotification(Make(DailyId,
-                new iOSNotificationCalendarTrigger { Hour = hour, Minute = 0, Second = 0, Repeats = true }))));
+                new iOSNotificationCalendarTrigger { Hour = hour, Minute = minute, Second = 0, Repeats = true }))));
 #endif
-            Debug.Log(on ? $"[pebble] daily nudge scheduled for {Clock(hour)} every day." : "[pebble] daily nudge off.");
+            Debug.Log(on ? $"[pebble] daily nudge scheduled for {Clock(hour, minute)} every day." : "[pebble] daily nudge off.");
         }
 
         /// <summary>Wizard: a nudge in 5 seconds, to try it (lock the phone to see it on the lock screen).</summary>

@@ -28,8 +28,17 @@ namespace Pebble.Prototype
             foreach (var key in new[] { "01-home--not-connected", "01b-connect-first" })
             {
                 boards[key].Decorate(new DashedDecorator(new[] { 0, 0, 3, 1 }, 6f, 5f));
-                boards[key].Decorate(new DashedDecorator(new[] { 0, 0, 7, 1, 1, 0 }, 10f, 7f));
+                boards[key].Decorate(new DashedDecorator(new[] { 0, 0, 7, 1, 1, 0 }, 10f, 7f, aboveChildren: true));
             }
+
+            // Home tiles: Figma strokes a frame over its contents, but UI Toolkit draws a border under its children,
+            // so tile art that reaches the edge (my garden's rock) covered the outline. It is drawn again on top.
+            int[][] tiles =
+            {
+                new[] { 0, 0, 7, 0, 0, 0 }, new[] { 0, 0, 7, 0, 1, 0 }, new[] { 0, 0, 7, 1, 0, 0 }, new[] { 0, 0, 7, 2, 0 }
+            };
+            foreach (var key in new[] { "01-home--not-connected", "01b-connect-first", "04-home" })
+                boards[key].Decorate(new FrameOnTopDecorator(tiles));
 
             // 19: the six pebbles in the pond and the legend's two swatches were empty frames.
             boards["19-garden-with-Sam"].Decorate(new GardenPebblesDecorator());
@@ -266,12 +275,14 @@ namespace Pebble.Prototype
         {
             readonly int[] path;
             readonly float dash, gap;
+            readonly bool aboveChildren;
 
-            public DashedDecorator(int[] path, float dash, float gap)
+            public DashedDecorator(int[] path, float dash, float gap, bool aboveChildren = false)
             {
                 this.path = path;
                 this.dash = dash;
                 this.gap = gap;
+                this.aboveChildren = aboveChildren;
             }
 
             public IEnumerable<int[]> Paths
@@ -281,7 +292,7 @@ namespace Pebble.Prototype
 
             public void Attach(BoardView v)
             {
-                if (v.IsPhone && v.IsMine(path) && v.Get(path) is VisualElement e) Dash(e, dash, gap);
+                if (v.IsPhone && v.IsMine(path) && v.Get(path) is VisualElement e) Dash(e, dash, gap, aboveChildren);
             }
 
             public void Refresh(BoardView v) { }
@@ -289,13 +300,25 @@ namespace Pebble.Prototype
 
         /// <summary>
         /// Swaps an element's border for a dashed one: the border keeps its width (so layout doesn't move) but turns
-        /// clear, and the dashes are drawn over it, inside the element's rounded outline.
+        /// clear, and the dashes are drawn over it, inside the element's rounded outline. Drawn on the element itself,
+        /// the dashes sit under its children. With aboveChildren they go on an overlay over the border box, on top of the
+        /// children, and the element stops hiding its overflow: with its border clear it clips everything to inside the
+        /// border, so the settings tile's dashes showed only at the corners. (Its art sits well inside it.)
         /// </summary>
-        public static void Dash(VisualElement e, float dash, float gap)
+        public static void Dash(VisualElement e, float dash, float gap, bool aboveChildren = false)
         {
             Color? colour = null;
             float width = 0f, radius = 0f;
             e.AddToClassList(ArtClass);
+            var target = e;
+            if (aboveChildren)
+            {
+                target = new VisualElement { pickingMode = PickingMode.Ignore };
+                target.style.position = Position.Absolute;
+                e.Add(target);
+                e.style.overflow = Overflow.Visible;
+                target.RegisterCallback<GeometryChangedEvent>(_ => target.MarkDirtyRepaint());
+            }
             e.RegisterCallback<GeometryChangedEvent>(_ =>
             {
                 if (colour.HasValue) return;
@@ -307,13 +330,20 @@ namespace Pebble.Prototype
                 e.style.borderRightColor = Color.clear;
                 e.style.borderBottomColor = Color.clear;
                 e.style.borderLeftColor = Color.clear;
-                e.MarkDirtyRepaint();
+                if (target != e)
+                {
+                    target.style.left = -width;
+                    target.style.top = -width;
+                    target.style.right = -width;
+                    target.style.bottom = -width;
+                }
+                target.MarkDirtyRepaint();
             });
-            e.generateVisualContent += ctx =>
+            target.generateVisualContent += ctx =>
             {
                 if (!colour.HasValue || width <= 0f) return;
-                var w = e.layout.width;
-                var h = e.layout.height;
+                var w = target.layout.width;
+                var h = target.layout.height;
                 if (!(w > 0f) || !(h > 0f)) return;
                 var half = width * 0.5f;
                 var r = new Rect(half, half, w - width, h - width);
@@ -325,6 +355,66 @@ namespace Pebble.Prototype
                 p.lineJoin = LineJoin.Round;
                 DashedPolyline(p, points, dash, gap);
             };
+        }
+
+        /// <summary>Redraws each element's border on top of its children (see FrameOnTop).</summary>
+        sealed class FrameOnTopDecorator : IBoardDecorator
+        {
+            readonly int[][] paths;
+
+            public FrameOnTopDecorator(int[][] paths) => this.paths = paths;
+
+            public IEnumerable<int[]> Paths => paths;
+
+            public void Attach(BoardView v)
+            {
+                if (!v.IsPhone) return;
+                foreach (var path in paths)
+                    if (v.IsMine(path) && v.Get(path) is VisualElement e) FrameOnTop(e);
+            }
+
+            public void Refresh(BoardView v) { }
+        }
+
+        /// <summary>
+        /// Draws an element's border again on an overlay over its border box, above its children, the way Figma
+        /// strokes a frame over its contents. Width, colour and corner radii are the element's own; taps pass through.
+        /// </summary>
+        public static void FrameOnTop(VisualElement e)
+        {
+            var frame = new VisualElement { pickingMode = PickingMode.Ignore };
+            frame.style.position = Position.Absolute;
+            e.Add(frame);
+            var done = false;
+            e.RegisterCallback<GeometryChangedEvent>(_ =>
+            {
+                if (done) return;
+                done = true;
+                var s = e.resolvedStyle;
+                var w = s.borderTopWidth;
+                if (w <= 0f)
+                {
+                    frame.RemoveFromHierarchy();
+                    return;
+                }
+                var f = frame.style;
+                f.left = -w;
+                f.top = -w;
+                f.right = -w;
+                f.bottom = -w;
+                f.borderTopWidth = w;
+                f.borderRightWidth = w;
+                f.borderBottomWidth = w;
+                f.borderLeftWidth = w;
+                f.borderTopColor = s.borderTopColor;
+                f.borderRightColor = s.borderTopColor;
+                f.borderBottomColor = s.borderTopColor;
+                f.borderLeftColor = s.borderTopColor;
+                f.borderTopLeftRadius = s.borderTopLeftRadius;
+                f.borderTopRightRadius = s.borderTopRightRadius;
+                f.borderBottomRightRadius = s.borderBottomRightRadius;
+                f.borderBottomLeftRadius = s.borderBottomLeftRadius;
+            });
         }
 
         /// <summary>A closed rounded rectangle as a polyline, clockwise from the end of the top-left corner.</summary>
