@@ -159,8 +159,8 @@ namespace Pebble.Prototype
             {
                 var pill = FindLabel(phone, l => l.text == "slate connected");
                 var tagline = FindLabel(phone, l => l.text == "a few minutes is plenty.");
-                Check(pill != null && tagline != null && pill.resolvedStyle.color.r < 0.25f && tagline.resolvedStyle.color.r < 0.25f,
-                    "the home screen's text is black: the tagline and the 'slate connected' pill");
+                Check(pill != null && pill.resolvedStyle.color.r < 0.25f && (tagline == null || tagline.resolvedStyle.display == DisplayStyle.None),
+                    "the home screen has no 'a few minutes is plenty.', and its 'slate connected' pill is black text");
             }
             Tap(phone, "btn: slate status", Check);
             yield return Until(() => phone.Board == "22-slate---timer", 3f);
@@ -536,26 +536,43 @@ namespace Pebble.Prototype
             Tap(phone, "btn: disconnect slate", Check);
             yield return Wait(0.4f);
             Check(phone.PairedSlate == null && !phone.B("paired"), "'disconnect' unpairs the slate in use");
-            var durationBefore = phone.TimerDuration();
+            // Settings work without a slate: notifications, the timer and the rest stay usable and nothing is greyed out.
+            var unpairedPrefs = new Dictionary<string, string>();
+            foreach (var k in new[] { "nudge_off", "nudge_hour", "nudge_minute", "quiet_hours_off", "quiet_from", "quiet_from_minute", "quiet_to", "quiet_to_minute" })
+                unpairedPrefs[k] = PlayerPrefs.HasKey("pebble.settings." + k) ? PlayerPrefs.GetString("pebble.settings." + k) : null;
             var nudgeBefore = phone.B("nudge_off");
             Tap(phone, "btn: 5 min", Check);
             Tap(phone, "switch: daily nudge", Check);
+            yield return Wait(0.4f);
+            Check(Mathf.Abs(phone.TimerDuration() - 50f) < 0.5f && slate.B("timer5") && phone.B("nudge_off") != nudgeBefore,
+                $"with no slate paired, settings still work: 5 min (short: {phone.TimerDuration():0} s), the daily nudge switch");
+            if (phone.B("nudge_off"))
+            {
+                Tap(phone, "switch: daily nudge", Check);
+                yield return Wait(0.3f);
+            }
             Tap(phone, "btn: nudge time", Check);
             yield return Wait(0.4f);
-            Check(Mathf.Abs(phone.TimerDuration() - durationBefore) < 0.01f && phone.B("nudge_off") == nudgeBefore && phone.S("time_edit") == string.Empty,
-                "with no slate paired, the timer, switches and times don't respond");
+            Check(phone.S("time_edit") == "nudge", "and the nudge time opens its wheel without a slate");
+            Tap(phone, "btn: time done", Check);
+            yield return Wait(0.3f);
             var timerRow = FindLabel(phone, l => l.text == "drawing timer");
-            Check(timerRow != null && DimmedAbove(timerRow), "with no slate paired, everything below 'my slates' is greyed out");
-            Check(FindLabel(phone, l => l.text == "disconnect" || l.text == "connect a new slate") is Label own && !DimmedAbove(own),
-                "the slate controls themselves stay at full strength");
+            Check(timerRow != null && !DimmedAbove(timerRow), "with no slate paired, nothing in settings is greyed out");
             yield return Shot("slate-settings-unpaired");
+            if (phone.B("nudge_off") != nudgeBefore) Tap(phone, "switch: daily nudge", Check);
+            yield return Wait(0.2f);
+            foreach (var kv in unpairedPrefs)
+            {
+                if (kv.Value == null) PlayerPrefs.DeleteKey("pebble.settings." + kv.Key);
+                else PlayerPrefs.SetString("pebble.settings." + kv.Key, kv.Value);
+            }
+            PlayerPrefs.Save();
             Tap(phone, "row: slate 1", Check);
             yield return Until(() => slate.PairAsked, 2f);
             Click(FindNamed(slate, "slate: pair"));
             yield return Until(() => phone.PairedSlate == mainSlate, 3f);
             Check(phone.PairedSlate == mainSlate && phone.B("paired"), "and it pairs again from 'my slates'");
             yield return Wait(0.4f);
-            Check(timerRow == null || FindLabel(phone, l => l.text == "drawing timer") is Label t2 && !DimmedAbove(t2), "with a slate, settings are at full strength again");
 
             // The daily nudge and quiet hours: off for a new user; switched on, a box under each shows its time(s), and tapping
             // a time opens hour, minute and am/pm wheels to change it (saved, and it moves the notification).

@@ -7,15 +7,14 @@ using UnityEngine.UIElements;
 namespace Pebble.Prototype
 {
     /// <summary>
-    /// Settings (22): without a slate, everything below "my slates" is greyed out and doesn't respond; the timer note no
-    /// longer contradicts itself; the page scrolls between the header and "connect a new slate". The daily nudge and quiet
+    /// Settings (22): everything works with or without a slate (notifications, the timer, the phone prompt); the timer
+    /// note no longer contradicts itself; the page scrolls between the header and "connect a new slate". The daily nudge and quiet
     /// hours start off. Switched on, each shows its time(s) in a white box under it ("tap to edit"); tapping a time opens
     /// an iOS-style wheel (hour, minute, am/pm) in a sheet from the bottom of the screen.
     /// </summary>
     public static partial class PebbleHifi
     {
         const string SettingsKey = "22-slate---timer";
-        static readonly int[][] SettingsBelowSlates = { new[] { 0, 0, 7 }, new[] { 0, 0, 9 }, new[] { 0, 0, 11 }, new[] { 0, 0, 13 } };
         static readonly int[] NudgeRow = { 0, 0, 13, 0 }, QuietRow = { 0, 0, 13, 1 };
         // The page scrolls between Figma's gap under the header and its flexible gap above "connect a new slate".
         static readonly int[] SettingsTop = { 0, 0, 4 }, SettingsBottom = { 0, 0, 14 };
@@ -67,28 +66,16 @@ namespace Pebble.Prototype
                         PebbleNudge.Save(f);
                     };
                 }
-                // Without a slate, the timer, switches and times are greyed out and don't respond.
-                if (tap.Name.StartsWith("switch: ", StringComparison.Ordinal) || tap.Name == "btn: 3 min" || tap.Name == "btn: 5 min"
-                    || tap.Name == "btn: 10 min" || Array.Exists(SettingsTimes, x => x.Tap == tap.Name))
-                {
-                    var live = run;
-                    run = f =>
-                    {
-                        if (f.B("paired")) live(f);
-                    };
-                }
                 tap.Run = run;
             }
         }
 
         /// <summary>
         /// Settings 22: the scrolling page; a white box under "daily nudge" and "quiet hours" while they are on, with their
-        /// times (each a tap target); the sheet with the time wheel ("time_edit" says which time it edits); and the
-        /// greyed-out look without a slate.
+        /// times (each a tap target); and the sheet with the time wheel ("time_edit" says which time it edits).
         /// </summary>
         sealed class SettingsTimesDecorator : IBoardDecorator
         {
-            const float Dimmed = 0.4f;
             static readonly Color Capsule = new Color32(0xEE, 0xEC, 0xE8, 0xFF);
             static readonly Color Rule = new Color32(0xE2, 0xE0, 0xDB, 0xFF);
             static readonly Color Shade = new Color(0f, 0f, 0f, 0.35f);
@@ -104,7 +91,6 @@ namespace Pebble.Prototype
                 public SettingsTime Editing;
                 public readonly Dictionary<string, VisualElement> Rows = new Dictionary<string, VisualElement>();
                 public readonly Dictionary<string, Label> Values = new Dictionary<string, Label>();
-                public readonly List<VisualElement> Dim = new List<VisualElement>();
             }
 
             public IEnumerable<int[]> Paths
@@ -116,7 +102,6 @@ namespace Pebble.Prototype
                     yield return QuietRow;
                     yield return SettingsTop;
                     yield return SettingsBottom;
-                    foreach (var p in SettingsBelowSlates) yield return p;
                 }
             }
 
@@ -147,8 +132,6 @@ namespace Pebble.Prototype
                 st.QuietBox.Add(Hint("tap a time to edit"));
 
                 Sheet(v, st, page);
-                foreach (var p in SettingsBelowSlates)
-                    if (v.Get(p) is VisualElement e) st.Dim.Add(e);
                 v.Data[this] = st;
                 Refresh(v);
             }
@@ -157,7 +140,6 @@ namespace Pebble.Prototype
             {
                 if (!(v.Data.TryGetValue(this, out var o) && o is State st)) return;
                 var n = v.Node;
-                var paired = n.B("paired");
                 var nudgeOn = SlateSettingsDecorator.On(n, "nudge_off");
                 var quietOn = SlateSettingsDecorator.On(n, "quiet_hours_off");
                 st.NudgeBox.style.display = nudgeOn ? DisplayStyle.Flex : DisplayStyle.None;
@@ -167,7 +149,7 @@ namespace Pebble.Prototype
 
                 var edit = n.S("time_edit");
                 var time = Array.Find(SettingsTimes, t => t.Edit == edit);
-                var open = time != null && paired && (time.Edit == "nudge" ? nudgeOn : quietOn);
+                var open = time != null && (time.Edit == "nudge" ? nudgeOn : quietOn);
                 st.Overlay.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!open) st.Editing = null;
                 else if (st.Editing != time)
@@ -180,7 +162,6 @@ namespace Pebble.Prototype
                     st.Minutes.SetIndex(PebbleNudge.MinuteOf(n, time.Minute));
                     st.Halves.SetIndex(hour < 12 ? 0 : 1);
                 }
-                foreach (var e in st.Dim) e.style.opacity = paired ? 1f : Dimmed;
             }
 
             /// <summary>Moves everything between the header and "connect a new slate" into a scroll view (no scroll bar).</summary>

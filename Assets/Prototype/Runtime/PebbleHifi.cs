@@ -130,6 +130,27 @@ namespace Pebble.Prototype
             // Home: a header bar behind the status bar, "pebble." and the slate pill.
             foreach (var key in new[] { "04-home", "01-home--not-connected", "01b-connect-first" })
                 boards[key].Decorate(new HeaderBarDecorator(new[] { 0, 0, 0 }, new[] { 0, 0, 3 }, new[] { 0, 0, 4 }));
+            // Home: no "a few minutes is plenty." under the header; "pick a prompt" is as tall as the other tiles (Figma had
+            // 110 vs 128), and the tiles sit centred between the header and the footer line instead of leaving a big gap
+            // above the footer.
+            {
+                int[] tagline = { 0, 0, 5 }, above = { 0, 0, 6 }, pickTile = { 0, 0, 7, 2, 0 }, below = { 0, 0, 8 };
+                foreach (var key in new[] { "04-home", "01-home--not-connected", "01b-connect-first" })
+                    boards[key].Decorate(new TweakDecorator(true, new[] { tagline, above, pickTile, below }, v =>
+                    {
+                        if (v.Get(tagline) is Label line && line.text.StartsWith("a few minutes", StringComparison.Ordinal))
+                            line.style.display = DisplayStyle.None;
+                        if (v.Get(pickTile) is VisualElement tile) tile.style.height = 128f;
+                        foreach (var p in new[] { above, below })
+                        {
+                            if (!(v.Get(p) is VisualElement gap)) continue;
+                            gap.style.minHeight = 28f;
+                            gap.style.height = StyleKeyword.Auto;
+                            gap.style.flexBasis = 0f;
+                            gap.style.flexGrow = 1f;
+                        }
+                    }));
+            }
 
             // The phone's real status bar replaces Figma's "3:00 ●●●" row.
             foreach (var b in boards.Values) b.Decorate(StatusBar);
@@ -1653,7 +1674,7 @@ namespace Pebble.Prototype
         /// <summary>
         /// Home's header bar: white from the top of the screen (behind the status bar) to just under "pebble." and the
         /// slate pill, with an ink rule along its bottom like the tiles' outlines. Figma's top fade becomes the bar, so
-        /// it stays behind everything; the gap under the title row grows so "a few minutes is plenty." clears the rule.
+        /// it stays behind everything; the gap under the title row grows so what follows clears the rule.
         /// </summary>
         sealed class HeaderBarDecorator : IBoardDecorator
         {
