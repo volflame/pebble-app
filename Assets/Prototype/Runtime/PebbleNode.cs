@@ -85,8 +85,8 @@ namespace Pebble.Prototype
             Mode = mode;
             Name = name;
             HostAddress = hostAddress;
-            // The Editor's "Both" role simulates the slate in the same window, with no second device to name it.
-            if (mode == Kind.Local) Slates.Add(new SlateInfo { Id = "local", Device = "simulated slate", Battery = SystemInfo.batteryLevel });
+            // The Editor's "Both" role simulates the slate in the same window, with no second device to name it; it
+            // shows up on the phone once its screen is tapped awake (WakeSlate).
             if (mode != Kind.Client) LoadGarden();
             StartNetwork();
         }
@@ -122,6 +122,8 @@ namespace Pebble.Prototype
             Vars.Clear();
             PebbleFlow.InitVariables(Vars);
             Vars["short_timers"] = shortTimers;
+            // The nudge time, quiet hours and their switches are kept between launches (the phone schedules the nudge).
+            if (Mode != Kind.Client) PebbleNudge.Load(Vars);
             // Milestones count the drawings actually finished (stored on this device), not Figma's sample "2".
             // Figma calls the count "days"; it is one per drawing now.
             Vars["days"] = Stones().Count.ToString();
@@ -145,7 +147,7 @@ namespace Pebble.Prototype
         {
             Net?.Pump(OnJoined, OnLeft, OnMessage);
             // A slate re-introduces itself now and then, so the phone sees its battery go down.
-            if (Mode == Kind.Client && Connected && now >= helloDue) SayHello(now);
+            if (Mode == Kind.Client && Connected && SlateAwake && now >= helloDue) SayHello(now);
 
             if (IsAuthority)
             {
@@ -353,6 +355,30 @@ namespace Pebble.Prototype
         public bool IsNearby(string id) => Slates.Exists(x => x.Id == id);
 
         /// <summary>
+        /// Slate: asleep (screen dark) until its screen is tapped, as an iPad wakes. A sleeping slate doesn't introduce
+        /// itself, so the phone doesn't list it until it is awake.
+        /// </summary>
+        public bool SlateAwake { get; private set; }
+
+        public void WakeSlate()
+        {
+            if (SlateAwake) return;
+            SlateAwake = true;
+            if (Mode == Kind.Local && !Slates.Exists(x => x.Id == "local"))
+                Slates.Add(new SlateInfo { Id = "local", Device = "simulated slate", Battery = SystemInfo.batteryLevel });
+            if (Mode == Kind.Client && Connected) SayHello(Time.realtimeSinceStartup);
+            dirty = true;
+        }
+
+        /// <summary>Milestones start from 0 each time the app opens.</summary>
+        public static void ResetStones()
+        {
+            PlayerPrefs.DeleteKey(StonesKey);
+            PlayerPrefs.DeleteKey(OldDaysKey);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>
         /// Slate settings' "my slates": the slate in use first, then the others nearby, then the rest; nearby ones
         /// carry their live name and battery.
         /// </summary>
@@ -493,6 +519,13 @@ namespace Pebble.Prototype
             dirty = true;
         }
 
+        public void ResumeTimer()
+        {
+            if (TimerLeft <= 0f) return;
+            TimerOn = true;
+            dirty = true;
+        }
+
         public void AddTime(float minutes)
         {
             var extra = minutes * 60f * TimerScale();
@@ -533,6 +566,8 @@ namespace Pebble.Prototype
             Garden.Add(d);
             SaveGarden();
             Set("garden_sel", d.id);
+            // "see my garden" right after this points the new pebble out.
+            Set("garden_new", d.id);
             Set("kept", true);
         }
 
@@ -552,6 +587,7 @@ namespace Pebble.Prototype
         /// <summary>Opens a garden drawing on the detail screen (14).</summary>
         public void OpenDrawing(string id)
         {
+            Set("garden_highlight", false);
             Set("garden_sel", id);
             Go("14-drawing-detail", 0.25f);
         }
@@ -865,7 +901,7 @@ namespace Pebble.Prototype
         {
             if (Mode == Kind.Client)
             {
-                SayHello(Time.realtimeSinceStartup);
+                if (SlateAwake) SayHello(Time.realtimeSinceStartup);
                 return;
             }
             if (Mode != Kind.Host) return;

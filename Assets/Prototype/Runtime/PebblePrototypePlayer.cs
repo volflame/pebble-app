@@ -51,6 +51,11 @@ namespace Pebble.Prototype
         Button hotspotsButton;
         PebbleWizard wizard;
         float statusAt;
+        /// <summary>Milestones start from 0 each time the app opens (not on every role switch).</summary>
+        static bool stonesReset;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => stonesReset = false;
         float addressesAt = -100f;
         string addresses = "";
 
@@ -104,6 +109,9 @@ namespace Pebble.Prototype
             var now = Time.realtimeSinceStartup;
             var dt = Time.unscaledDeltaTime;
             foreach (var n in nodes) n.Tick(dt, now);
+            // The phone keeps the daily nudge scheduled to match the settings.
+            foreach (var n in nodes)
+                if (n.Mode != PebbleNode.Kind.Client) PebbleNudge.Sync(this, n);
             if (now - statusAt > 0.5f)
             {
                 statusAt = now;
@@ -162,6 +170,11 @@ namespace Pebble.Prototype
             if (Application.isMobilePlatform)
                 Screen.orientation = Role == PebbleRole.Slate ? ScreenOrientation.LandscapeLeft : ScreenOrientation.Portrait;
 
+            if (!stonesReset)
+            {
+                stonesReset = true;
+                PebbleNode.ResetStones();
+            }
             foreach (var n in nodes) n.Restart();
             Debug.Log($"[pebble] Running as {Role}.");
             UpdateStatus();
@@ -269,6 +282,13 @@ namespace Pebble.Prototype
         // ---- Status and wizard -----------------------------------------------------------------
 
         public void OpenWizard(PebbleNode node, VisualElement container) => wizard?.Open(node, container);
+
+        /// <summary>Show the nudge as a banner on the phone screen (the Editor has no notification centre).</summary>
+        public void ShowNudgeBanner(string title, string body)
+        {
+            foreach (var v in views)
+                if (v.IsPhone) v.ShowBanner(title, body);
+        }
 
         void UpdateStatus()
         {

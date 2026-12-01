@@ -24,6 +24,13 @@ namespace Pebble.Prototype
         /// <summary>Clip area at Figma size (402x874 phone, 1194x834 slate).</summary>
         public readonly VisualElement Screen;
         readonly VisualElement corner;
+        /// <summary>Slate only: the dark "asleep" screen shown until the slate is tapped awake.</summary>
+        VisualElement sleep;
+        bool waking;
+        /// <summary>Phone only: the notification banner (daily nudge) that slides down from the top.</summary>
+        VisualElement banner;
+        Label bannerTitle, bannerBody;
+        IVisualElementScheduledItem bannerHide;
         VisualElement layer;
         BoardView current;
         readonly List<VisualElement> hotspots = new List<VisualElement>();
@@ -79,6 +86,7 @@ namespace Pebble.Prototype
                 column.Add(label);
                 column.Add(frame);
                 parent.Add(column);
+                BuildChrome();
                 return;
             }
 
@@ -94,6 +102,189 @@ namespace Pebble.Prototype
             corner.style.height = 56f;
             Screen.Add(corner);
             WireLongPress(corner);
+            BuildChrome();
+        }
+
+        // ---- Slate sleep screen and phone notification banner ---------------------------------------
+
+        static readonly Color SleepColor = new Color32(0x16, 0x15, 0x14, 0xFF);
+        static readonly Color Paper = new Color32(0xF4, 0xF1, 0xEC, 0xFF);
+
+        void BuildChrome()
+        {
+            if (IsPhone) BuildBanner();
+            else BuildSleep();
+            FrontChrome();
+        }
+
+        void BuildSleep()
+        {
+            sleep = new VisualElement { name = "pebble-sleep" };
+            sleep.style.position = Position.Absolute;
+            sleep.style.left = 0f;
+            sleep.style.top = 0f;
+            sleep.style.right = 0f;
+            sleep.style.bottom = 0f;
+            sleep.style.backgroundColor = SleepColor;
+            sleep.style.alignItems = Align.Center;
+            sleep.style.justifyContent = Justify.Center;
+            var title = new Label("pebble.");
+            title.style.fontSize = 72f;
+            title.style.color = new Color(Paper.r, Paper.g, Paper.b, 0.22f);
+            player.SetHeadingFont(title);
+            var hint = new Label("tap to wake");
+            hint.style.fontSize = 20f;
+            hint.style.marginTop = 18f;
+            hint.style.color = new Color(Paper.r, Paper.g, Paper.b, 0.45f);
+            player.SetUiFont(hint);
+            foreach (var l in new[] { title, hint })
+            {
+                l.pickingMode = PickingMode.Ignore;
+                l.style.unityTextAlign = TextAnchor.MiddleCenter;
+                sleep.Add(l);
+            }
+            sleep.style.transitionProperty = new List<StylePropertyName> { new StylePropertyName("opacity") };
+            sleep.style.transitionDuration = new List<TimeValue> { new TimeValue(0.45f, TimeUnit.Second) };
+            sleep.style.transitionTimingFunction = new List<EasingFunction> { new EasingFunction(EasingMode.EaseOut) };
+            sleep.RegisterCallback<ClickEvent>(e =>
+            {
+                e.StopPropagation();
+                if (Node.SlateAwake || waking) return;
+                waking = true;
+                sleep.style.opacity = 0f;
+                Node.WakeSlate();
+                sleep.schedule.Execute(() =>
+                {
+                    waking = false;
+                    SyncSleep();
+                }).ExecuteLater(500);
+            });
+            Screen.Add(sleep);
+            SyncSleep();
+        }
+
+        /// <summary>Dark while the slate sleeps; hidden (after its fade) once it's awake.</summary>
+        void SyncSleep()
+        {
+            if (sleep == null || waking) return;
+            var awake = Node.SlateAwake;
+            sleep.style.display = awake ? DisplayStyle.None : DisplayStyle.Flex;
+            sleep.style.opacity = 1f;
+        }
+
+        void BuildBanner()
+        {
+            banner = new VisualElement { name = "pebble-banner" };
+            banner.style.position = Position.Absolute;
+            banner.style.left = 10f;
+            banner.style.right = 10f;
+            banner.style.top = 56f;
+            banner.style.flexDirection = FlexDirection.Row;
+            banner.style.alignItems = Align.Center;
+            banner.style.paddingLeft = 14f;
+            banner.style.paddingRight = 16f;
+            banner.style.paddingTop = 13f;
+            banner.style.paddingBottom = 13f;
+            banner.style.backgroundColor = new Color(0.97f, 0.96f, 0.95f, 0.97f);
+            SetRadius(banner, 24f);
+            var line = new Color(0f, 0f, 0f, 0.08f);
+            banner.style.borderLeftColor = line;
+            banner.style.borderRightColor = line;
+            banner.style.borderTopColor = line;
+            banner.style.borderBottomColor = line;
+            banner.style.borderLeftWidth = 1f;
+            banner.style.borderRightWidth = 1f;
+            banner.style.borderTopWidth = 1f;
+            banner.style.borderBottomWidth = 1f;
+
+            var icon = new VisualElement();
+            icon.style.width = 40f;
+            icon.style.height = 40f;
+            icon.style.flexShrink = 0f;
+            icon.style.marginRight = 12f;
+            icon.style.backgroundColor = (Color)new Color32(0x76, 0xB8, 0xE1, 0xFF);
+            icon.style.alignItems = Align.Center;
+            icon.style.justifyContent = Justify.Center;
+            SetRadius(icon, 10f);
+            var glyph = new Label("p.");
+            glyph.style.fontSize = 22f;
+            glyph.style.color = Color.white;
+            glyph.style.unityTextAlign = TextAnchor.MiddleCenter;
+            player.SetHeadingFont(glyph);
+            icon.Add(glyph);
+
+            var text = new VisualElement();
+            text.style.flexGrow = 1f;
+            text.style.flexShrink = 1f;
+            var head = new VisualElement();
+            head.style.flexDirection = FlexDirection.Row;
+            head.style.justifyContent = Justify.SpaceBetween;
+            bannerTitle = new Label();
+            bannerTitle.style.fontSize = 16f;
+            bannerTitle.style.color = Ink;
+            player.SetHeadingFont(bannerTitle);
+            var when = new Label("now");
+            when.style.fontSize = 13f;
+            when.style.color = Muted;
+            player.SetUiFont(when);
+            head.Add(bannerTitle);
+            head.Add(when);
+            bannerBody = new Label();
+            bannerBody.style.fontSize = 15f;
+            bannerBody.style.color = Ink;
+            bannerBody.style.whiteSpace = WhiteSpace.Normal;
+            bannerBody.style.marginTop = 2f;
+            player.SetUiFont(bannerBody);
+            text.Add(head);
+            text.Add(bannerBody);
+            banner.Add(icon);
+            banner.Add(text);
+            foreach (var l in new[] { glyph, bannerTitle, when, bannerBody }) l.pickingMode = PickingMode.Ignore;
+
+            banner.style.translate = new Translate(0f, -180f);
+            banner.style.display = DisplayStyle.None;
+            banner.style.transitionProperty = new List<StylePropertyName> { new StylePropertyName("translate") };
+            banner.style.transitionDuration = new List<TimeValue> { new TimeValue(0.4f, TimeUnit.Second) };
+            banner.style.transitionTimingFunction = new List<EasingFunction> { new EasingFunction(EasingMode.EaseOutCubic) };
+            banner.RegisterCallback<ClickEvent>(e =>
+            {
+                e.StopPropagation();
+                HideBanner();
+            });
+            Screen.Add(banner);
+        }
+
+        /// <summary>An iOS-style notification banner at the top of the phone (the Editor's stand-in for the real one).</summary>
+        public void ShowBanner(string title, string body)
+        {
+            if (banner == null) return;
+            bannerTitle.text = title;
+            bannerBody.text = body;
+            bannerHide?.Pause();
+            banner.style.display = DisplayStyle.Flex;
+            banner.style.translate = new Translate(0f, -180f);
+            FrontChrome();
+            banner.schedule.Execute(() => banner.style.translate = new Translate(0f, 0f)).ExecuteLater(30);
+            bannerHide = banner.schedule.Execute(HideBanner);
+            bannerHide.ExecuteLater(5000);
+        }
+
+        public bool BannerShowing => banner != null && banner.style.display.value == DisplayStyle.Flex;
+
+        public void HideBanner()
+        {
+            if (banner == null || banner.style.display == DisplayStyle.None) return;
+            bannerHide?.Pause();
+            banner.style.translate = new Translate(0f, -180f);
+            banner.schedule.Execute(() => banner.style.display = DisplayStyle.None).ExecuteLater(450);
+        }
+
+        /// <summary>Sleep screen, banner and the wizard corner stay above the boards.</summary>
+        void FrontChrome()
+        {
+            sleep?.BringToFront();
+            banner?.BringToFront();
+            corner?.BringToFront();
         }
 
         /// <summary>Scale the screen to fit the panel, centered (device builds).</summary>
@@ -179,9 +370,15 @@ namespace Pebble.Prototype
                     continue;
                 }
                 var index = i;
+                // A finger that drags (scrolling the cairn or the garden) isn't a tap.
+                Vector2? downAt = null;
+                e.RegisterCallback<PointerDownEvent>(evt => downAt = (Vector2)evt.position, TrickleDown.TrickleDown);
                 e.RegisterCallback<ClickEvent>(evt =>
                 {
                     evt.StopPropagation();
+                    var dragged = downAt.HasValue && ((Vector2)evt.position - downAt.Value).sqrMagnitude > 12f * 12f;
+                    downAt = null;
+                    if (dragged) return;
                     if (view == current) Node.Tap(next.Key, index);
                 });
                 hotspots.Add(e);
@@ -192,8 +389,8 @@ namespace Pebble.Prototype
             layer = incoming;
             current = view;
             Apply(next);
-            if (corner != null) Screen.Insert(Screen.IndexOf(corner), incoming);
-            else Screen.Add(incoming);
+            Screen.Add(incoming);
+            FrontChrome();
             // Styles from the imported UXML resolve once the board is in the panel: re-apply what depends on them.
             EventCallback<GeometryChangedEvent> settle = null;
             settle = _ =>
@@ -302,6 +499,7 @@ namespace Pebble.Prototype
 
         public void Apply(Board b)
         {
+            SyncSleep();
             if (current == null || current.Board != b) return;
             foreach (var kv in b.VisibleIf)
             {

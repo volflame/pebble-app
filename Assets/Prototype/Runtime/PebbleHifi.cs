@@ -11,7 +11,7 @@ namespace Pebble.Prototype
     /// Hi-fi behaviour on top of the Figma flow: a real countdown, a real drawing canvas on the slate,
     /// the drawing showing up on the phone and in my garden, and a working timer-length picker.
     /// </summary>
-    public static class PebbleHifi
+    public static partial class PebbleHifi
     {
         static readonly Color InkColor = new Color32(0x2B, 0x2A, 0x28, 0xFF);
         static readonly Color Accent = new Color32(0x76, 0xB8, 0xE1, 0xFF);
@@ -224,7 +224,8 @@ namespace Pebble.Prototype
             for (var i = 0; i < toggleRows.Length; i++)
             {
                 var key = toggleVars[i];
-                settings.OnTap(toggleNames[i], toggleRows[i], f => f.Set(key, !f.B(key)));
+                // The nudge and quiet-hours names open their time editors (PebbleHifi.Settings), so only their switch toggles.
+                settings.OnTap(toggleNames[i], i < 2 ? Append(toggleRows[i], 1) : toggleRows[i], f => f.Set(key, !f.B(key)));
             }
             foreach (var key in new[] { "01-home--not-connected", "01b-connect-first" })
                 Replace(boards, key, "tile: slate & timer", f => f.Go("22-slate---timer", 0.25f));
@@ -246,7 +247,7 @@ namespace Pebble.Prototype
             foreach (var key in new[] { "15-cairn", "10c-cairn--today", "10d-cairn--1--landed", "12c-cairn--today", "12d-cairn--1--landed" })
             {
                 boards[key].Decorate(new LabelDecorator("days of drawing", (n, _) => Days(n) == 1 ? "drawing" : "drawings"));
-                boards[key].Decorate(new LabelDecorator("one stone per day", (n, _) => $"one stone per drawing · next milestone at {NextMilestone(Days(n))}"));
+                boards[key].Decorate(new LabelDecorator("one stone per day", (n, _) => MilestoneLine(n)));
             }
             boards["15-cairn"].Decorate(new CairnDecorator(PebbleNodes.Cairn15, CairnMode.All));
             boards["10c-cairn--today"].Decorate(new CairnDecorator(PebbleNodes.Cairn10c, CairnMode.BeforeToday));
@@ -324,6 +325,11 @@ namespace Pebble.Prototype
 
             // Figma art the importer lost (blank hidden vectors, zero-height lines, dashed strokes), redrawn.
             PebbleFigmaArt.Apply(boards);
+            // Milestones you set yourself; settings' nudge time, quiet hours and greyed-out look without a slate.
+            ApplyMilestones(boards);
+            ApplySettings(boards);
+            // "all done?" before sending, tap to leave the cairn, the new pebble pointed out, the invite pop-up's "done".
+            ApplyFlow(boards);
 
             // Last, so it sees the colours every other decorator set: grey text is black everywhere (and small white
             // text on the phone's sky-blue pills and cards), so nothing is hard to read against its background.
@@ -1338,8 +1344,10 @@ namespace Pebble.Prototype
                     if (labels.Count > 1)
                     {
                         labels[0].text = none ? "no new slate yet" : "slate";
-                        labels[1].text = none ? "open pebble on the iPad, on the same hotspot as this phone"
+                        labels[1].text = none ? "tap the slate's screen to wake it (same hotspot as this phone)"
                             : $"{slates[i].Device} · {(slates[i].Id == request ? "check the slate" : slates[i].Id == declined ? "said not now" : "ready to pair")}";
+                        labels[1].style.height = StyleKeyword.Auto;
+                        labels[1].style.whiteSpace = WhiteSpace.Normal;
                         labels[0].style.color = selected ? Color.white : InkColor;
                         labels[1].style.color = selected ? new Color(1f, 1f, 1f, 0.9f) : Muted;
                     }
@@ -1633,8 +1641,8 @@ namespace Pebble.Prototype
             static readonly int[] Note = { 0, 0, 11 };
             static readonly string[] ToggleNotes =
             {
-                "a reminder each day to make a little time to draw",
-                "no nudges overnight",
+                "a reminder each day to make a little time to draw. tap to set the time.",
+                "no nudges during these hours. tap to change them.",
                 "the prompt shows on this phone too, not only on the slate"
             };
 
@@ -2292,6 +2300,8 @@ namespace Pebble.Prototype
                 public Label Hint;
                 public string HintText, Sig;
                 public bool Dragged;
+                /// <summary>Centre (in the garden) of the pebble pointed out as just added, or -1.</summary>
+                public float NewY = -1f;
             }
 
             /// <param name="backdrop">Figma's garden picture, which stays in place behind the scrolling pebbles.</param>
@@ -2359,11 +2369,63 @@ namespace Pebble.Prototype
                 settle = _ =>
                 {
                     st.Scroll.UnregisterCallback(settle);
-                    ToBottom(st);
+                    if (st.NewY >= 0f) ScrollTo(st, st.NewY);
+                    else ToBottom(st);
                 };
                 st.Scroll.RegisterCallback(settle);
                 v.Data[this] = st;
                 Refresh(v);
+            }
+
+            /// <summary>Scroll so that garden height <paramref name="y"/> is in the middle of the screen.</summary>
+            static void ScrollTo(State st, float y) =>
+                st.Scroll.schedule.Execute(() =>
+                {
+                    var view = st.Scroll.contentViewport.layout.height;
+                    var max = Mathf.Max(0f, st.Scroll.contentContainer.layout.height - view);
+                    st.Scroll.scrollOffset = new Vector2(0f, Mathf.Clamp(y - view * 0.5f, 0f, max));
+                });
+
+            /// <summary>A soft, pulsing halo behind the pebble just added, and a "just added" tag above it.</summary>
+            static void PointOut(VisualElement ground, Rect r)
+            {
+                var halo = new VisualElement { name = "garden new", pickingMode = PickingMode.Ignore };
+                var hs = halo.style;
+                var w = r.width * 1.45f;
+                var h = r.height * 1.7f;
+                hs.position = Position.Absolute;
+                hs.left = r.center.x - w * 0.5f;
+                hs.top = r.center.y - h * 0.5f;
+                hs.width = w;
+                hs.height = h;
+                hs.backgroundColor = new Color(Accent.r, Accent.g, Accent.b, 0.5f);
+                SetBorder(hs, 3f, new Color(1f, 1f, 1f, 0.95f), Mathf.Max(w, h) * 0.5f);
+                hs.transitionProperty = new List<StylePropertyName> { new StylePropertyName("scale") };
+                hs.transitionDuration = new List<TimeValue> { new TimeValue(0.9f, TimeUnit.Second) };
+                hs.transitionTimingFunction = new List<EasingFunction> { new EasingFunction(EasingMode.EaseInOutSine) };
+                var big = false;
+                halo.schedule.Execute(() =>
+                {
+                    big = !big;
+                    halo.style.scale = new Scale(Vector2.one * (big ? 1.12f : 1f));
+                }).Every(900);
+                ground.Add(halo);
+
+                var tag = new Label("just added") { name = "garden new tag", pickingMode = PickingMode.Ignore };
+                var ts = tag.style;
+                ts.position = Position.Absolute;
+                ts.width = 110f;
+                ts.left = r.center.x - 55f;
+                ts.top = r.center.y - h * 0.5f - 34f;
+                ts.fontSize = 14f;
+                ts.color = InkColor;
+                ts.unityTextAlign = TextAnchor.MiddleCenter;
+                ts.paddingTop = 5f;
+                ts.paddingBottom = 5f;
+                ts.backgroundColor = Color.white;
+                SetBorder(ts, 0f, Color.white, 14f);
+                Player?.SetUiFont(tag);
+                ground.Add(tag);
             }
 
             static void ToBottom(State st) =>
@@ -2411,6 +2473,8 @@ namespace Pebble.Prototype
                 if (st.Hint != null) st.Hint.text = garden.Count == 0 ? "keep a drawing to plant one" : st.HintText;
                 var sig = new StringBuilder();
                 foreach (var d in garden) sig.Append(d.id).Append(':').Append(d.slot).Append(',');
+                var pointOut = v.Node.B("garden_highlight") ? v.Node.S("garden_new") : string.Empty;
+                sig.Append('|').Append(pointOut);
                 if (sig.ToString() == st.Sig) return;
                 var first = st.Sig == null;
                 st.Sig = sig.ToString();
@@ -2421,6 +2485,7 @@ namespace Pebble.Prototype
                 var height = ScreenH * screens;
                 st.Ground.style.width = ScreenW;
                 st.Ground.style.height = height;
+                st.NewY = -1f;
                 foreach (var d in garden)
                 {
                     var pebble = CopyOf(v, designs[d.design & 1]);
@@ -2436,6 +2501,11 @@ namespace Pebble.Prototype
                     ps.width = r.width;
                     ps.height = r.height;
                     if (d.flip) ps.scale = new Scale(new Vector2(-1f, 1f));
+                    if (d.id == pointOut)
+                    {
+                        PointOut(st.Ground, r);
+                        st.NewY = c.y;
+                    }
                     pebble.name = "pebble: " + d.id;
                     SetPicking(pebble, true);
                     var id = d.id;
@@ -2446,7 +2516,9 @@ namespace Pebble.Prototype
                     });
                     st.Ground.Add(pebble);
                 }
-                if (!first) ToBottom(st);
+                if (first) return;
+                if (st.NewY >= 0f) ScrollTo(st, st.NewY);
+                else ToBottom(st);
             }
         }
 

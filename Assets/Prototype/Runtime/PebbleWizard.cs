@@ -20,6 +20,7 @@ namespace Pebble.Prototype
         readonly Toggle shortTimers;
         readonly Toggle paired;
         readonly VisualElement hostRow;
+        readonly Button nudge;
         readonly TextField hostField;
         readonly ScrollView jumpList;
         PebbleNode node;
@@ -87,6 +88,14 @@ namespace Pebble.Prototype
             flow.Add(new Button(() => Send("restart")) { text = "restart" });
             flow.Add(new Button(() => Send("timer end")) { text = "end timer" });
             flow.Add(new Button(() => Send("timer add 1")) { text = "+1 min" });
+            // The daily nudge, right now: a real notification on the iPhone in 5 s (lock it to see it there), a
+            // banner on the phone view in the Editor.
+            nudge = new Button(() =>
+            {
+                PebbleNudge.SendTest(player);
+                Close();
+            }) { text = "nudge in 5 s" };
+            flow.Add(nudge);
             var days = Row();
             // "Tomorrow" dates new drawings a day later (the garden shows them as yesterday, etc.); "start over"
             // empties the cairn and the garden.
@@ -186,6 +195,7 @@ namespace Pebble.Prototype
             shortTimers.SetValueWithoutNotify(node.B("short_timers"));
             paired.SetValueWithoutNotify(node.B("paired"));
             hostRow.style.display = node.Mode == PebbleNode.Kind.Client && player.Role == PebbleRole.Slate ? DisplayStyle.Flex : DisplayStyle.None;
+            nudge.style.display = player.Role == PebbleRole.Slate ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         void Send(string command) => node?.Command(command);

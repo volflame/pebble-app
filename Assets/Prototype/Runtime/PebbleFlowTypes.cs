@@ -16,6 +16,8 @@ namespace Pebble.Prototype
 
         void StartTimer();
         void StopTimer();
+        /// <summary>Carry on a paused countdown (after "keep drawing").</summary>
+        void ResumeTimer();
         void AddTime(float minutes);
         void ClearDrawing();
         /// <summary>Put the current drawing in my garden (sets 'kept').</summary>
