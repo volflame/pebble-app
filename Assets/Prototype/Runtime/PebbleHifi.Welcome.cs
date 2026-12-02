@@ -17,6 +17,12 @@ namespace Pebble.Prototype
         const int WelcomeSteps = 5;
         static readonly string[] WelcomeHomes = { "04-home", "01-home--not-connected" };
         static readonly int[] WelcomeGoals = { 5, 10, 15, 20 };
+        /// <summary>The tutorial's times: tap name, and the settings time it edits (<see cref="SettingsTimes"/>' Edit).</summary>
+        static readonly (string Tap, string Edit)[] WelcomeTimes =
+        {
+            ("welcome: time nudge", "nudge"), ("welcome: time sleep from", "quiet_from"), ("welcome: time sleep to", "quiet_to"),
+            ("welcome: time work from", "work_from"), ("welcome: time work to", "work_to")
+        };
 
         static int WelcomeStep(IFlow f) => int.TryParse(f.S("welcome_step"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var s) ? s : 0;
 
@@ -56,8 +62,14 @@ namespace Pebble.Prototype
                     f.Set("quiet_hours_off", !f.B("quiet_hours_off"));
                     PebbleNudge.Save(f);
                 });
-                home.OnTap("welcome: nudge earlier", part, v => tour.Element(v, "earlier"), f => MoveNudge(f, -30));
-                home.OnTap("welcome: nudge later", part, v => tour.Element(v, "later time"), f => MoveNudge(f, 30));
+                // Its times open the same hour / minute / am-pm wheels as settings ("welcome_time" says which).
+                foreach (var (tap, edit) in WelcomeTimes)
+                {
+                    var which = edit;
+                    home.OnTap(tap, part, v => tour.Element(v, "time " + which), f => f.Set("welcome_time", which));
+                }
+                home.OnTap("welcome: time done", part, v => tour.Element(v, "time done"), f => f.Set("welcome_time", string.Empty));
+                home.OnTap("welcome: time backdrop", part, v => tour.Element(v, "time backdrop"), f => f.Set("welcome_time", string.Empty));
                 for (var i = 0; i < WelcomeGoals.Length; i++)
                 {
                     var goal = WelcomeGoals[i];
@@ -106,24 +118,16 @@ namespace Pebble.Prototype
                     if (f.B("paired")) f.Go("05-pick-a-prompt", 0.25f);
                     return;
             }
+            f.Set("welcome_time", string.Empty);
             if (step > 0) f.Set("welcome_step", (step + 1).ToString(CultureInfo.InvariantCulture));
         }
 
         static void WelcomeDone(IFlow f)
         {
             f.Set("welcome_step", string.Empty);
+            f.Set("welcome_time", string.Empty);
             PlayerPrefs.SetInt(WelcomedKey, 1);
             PlayerPrefs.Save();
-        }
-
-        /// <summary>The tutorial's nudge time moves in half hours.</summary>
-        static void MoveNudge(IFlow f, int minutes)
-        {
-            var t = PebbleNudge.NudgeHour(f) * 60 + PebbleNudge.MinuteOf(f, "nudge_minute");
-            t = ((t + minutes) % 1440 + 1440) % 1440;
-            f.Set("nudge_hour", (t / 60).ToString(CultureInfo.InvariantCulture));
-            f.Set("nudge_minute", (t % 60).ToString(CultureInfo.InvariantCulture));
-            PebbleNudge.Save(f);
         }
 
         /// <summary>
@@ -231,13 +235,15 @@ namespace Pebble.Prototype
         /// <summary>
         /// Home, the first time: a full-screen tutorial in five steps ("welcome_step" 1-5), with progress dots, "skip",
         /// a picture (a copy of one of home's tiles) and a title and line per step. Step 2 connects the slate (or says
-        /// it's connected), step 3 turns on the daily nudge (and its time) and quiet hours, step 4 picks a first milestone.
+        /// it's connected), step 3 turns on the daily nudge and quiet hours (sleep and work) and sets their times with the same
+        /// wheels as settings, step 4 picks a first milestone.
         /// </summary>
         sealed class WelcomeDecorator : IBoardDecorator
         {
             static readonly Color Sky = new Color32(0xDD, 0xF3, 0xFC, 0xFF);
             static readonly Color Line = new Color32(0xCC, 0xCC, 0xCC, 0xFF);
             static readonly Color SwitchOff = new Color32(0xCC, 0xCC, 0xCC, 0xFF);
+            static readonly Color Capsule = new Color32(0xEE, 0xEC, 0xE8, 0xFF);
             // Home's tiles, as the steps' pictures: pick a prompt, settings (the slate), -, milestones, my garden.
             static readonly int[][] Pictures =
             {
@@ -247,8 +253,13 @@ namespace Pebble.Prototype
 
             sealed class State
             {
-                public VisualElement Root, PictureBox, Skip, Next, Later, NudgeCard, Nudge, Quiet, Earlier, LaterTime, NudgeTimeRow, Goals;
-                public Label Title, Body, NextLabel, NudgeTime, QuietLine;
+                public VisualElement Root, PictureBox, Skip, Next, Later, NudgeCard, Nudge, Quiet, NudgeTimeRow, QuietTimes, Goals;
+                public VisualElement Overlay, Backdrop, Done;
+                public Label Title, Body, NextLabel, QuietLine, SheetTitle;
+                public TimeWheel Hours, Minutes, Halves;
+                public SettingsTime Editing;
+                public readonly Dictionary<string, VisualElement> TimeRows = new Dictionary<string, VisualElement>();
+                public readonly Dictionary<string, Label> TimeValues = new Dictionary<string, Label>();
                 public readonly List<VisualElement> Dots = new List<VisualElement>();
                 public readonly VisualElement[] PictureCopies = new VisualElement[WelcomeSteps];
                 public readonly Dictionary<int, VisualElement> GoalPills = new Dictionary<int, VisualElement>();
@@ -276,9 +287,10 @@ namespace Pebble.Prototype
                     case "skip": return st.Skip;
                     case "nudge": return st.Nudge;
                     case "quiet": return st.Quiet;
-                    case "earlier": return st.Earlier;
-                    case "later time": return st.LaterTime;
+                    case "time done": return st.Done;
+                    case "time backdrop": return st.Backdrop;
                 }
+                if (which.StartsWith("time ", System.StringComparison.Ordinal) && st.TimeRows.TryGetValue(which.Substring(5), out var row)) return row;
                 if (which.StartsWith("goal", System.StringComparison.Ordinal)
                     && int.TryParse(which.Substring(4), out var g) && st.GoalPills.TryGetValue(g, out var pill)) return pill;
                 return null;
@@ -343,14 +355,17 @@ namespace Pebble.Prototype
                     VisualElement pic = null;
                     if (Pictures[i] != null && CopyOf(v, Pictures[i]) is VisualElement tile)
                     {
+                        // At the tile's own size on home (so its art sits as it does there), scaled up as a whole.
                         pic = tile;
                         pic.style.position = Position.Relative;
                         pic.style.left = StyleKeyword.Auto;
                         pic.style.top = StyleKeyword.Auto;
-                        pic.style.width = i == 0 ? 300f : 200f;
-                        pic.style.height = i == 0 ? 150f : 170f;
+                        pic.style.width = i == 0 ? 346f : 165f;
+                        pic.style.height = 128f;
                         pic.style.flexShrink = 0f;
                         pic.style.alignSelf = Align.Center;
+                        var k = i == 0 ? 0.9f : 1.3f;
+                        pic.style.scale = new Scale(new Vector2(k, k));
                     }
                     else if (i == 2) pic = AppIcon();
                     if (pic == null) continue;
@@ -385,24 +400,8 @@ namespace Pebble.Prototype
                 nc.paddingBottom = 6f;
                 st.Nudge = Switch("welcome nudge switch");
                 st.NudgeCard.Add(SwitchRow("daily nudge", null, st.Nudge, out _));
-                st.NudgeTimeRow = new VisualElement();
-                st.NudgeTimeRow.style.flexDirection = FlexDirection.Row;
-                st.NudgeTimeRow.style.alignItems = Align.Center;
-                st.NudgeTimeRow.style.justifyContent = Justify.SpaceBetween;
+                st.NudgeTimeRow = TimesRow(st, "remind me at", "nudge");
                 st.NudgeTimeRow.style.paddingBottom = 10f;
-                st.NudgeTimeRow.Add(Text("remind me at", 16f, false));
-                var stepper = new VisualElement();
-                stepper.style.flexDirection = FlexDirection.Row;
-                stepper.style.alignItems = Align.Center;
-                st.Earlier = Round("−", "welcome nudge earlier");
-                st.LaterTime = Round("+", "welcome nudge later");
-                st.NudgeTime = Text(string.Empty, 18f, true);
-                st.NudgeTime.style.minWidth = 92f;
-                st.NudgeTime.style.unityTextAlign = TextAnchor.MiddleCenter;
-                stepper.Add(st.Earlier);
-                stepper.Add(st.NudgeTime);
-                stepper.Add(st.LaterTime);
-                st.NudgeTimeRow.Add(stepper);
                 st.NudgeCard.Add(st.NudgeTimeRow);
                 var rule = new VisualElement();
                 rule.style.height = 1f;
@@ -410,6 +409,11 @@ namespace Pebble.Prototype
                 st.NudgeCard.Add(rule);
                 st.Quiet = Switch("welcome quiet switch");
                 st.NudgeCard.Add(SwitchRow("quiet hours", "no nudges while you sleep or work.", st.Quiet, out st.QuietLine));
+                st.QuietTimes = new VisualElement();
+                st.QuietTimes.style.paddingBottom = 8f;
+                st.QuietTimes.Add(TimesRow(st, "sleep", "quiet_from", "quiet_to"));
+                st.QuietTimes.Add(TimesRow(st, "work", "work_from", "work_to"));
+                st.NudgeCard.Add(st.QuietTimes);
                 root.Add(st.NudgeCard);
 
                 // Step 4: a first milestone.
@@ -446,9 +450,141 @@ namespace Pebble.Prototype
                 st.Later.style.marginTop = 12f;
                 root.Add(st.Later);
 
+                Sheet(v, st, root);
                 page.Add(root);
                 v.Data[this] = st;
                 Refresh(v);
+            }
+
+            /// <summary>"remind me at [7:00 pm]" or "sleep [10:00 pm] – [8:00 am]": each time a grey capsule that opens the wheels.</summary>
+            static VisualElement TimesRow(State st, string text, params string[] edits)
+            {
+                var row = new VisualElement();
+                row.style.flexDirection = FlexDirection.Row;
+                row.style.alignItems = Align.Center;
+                row.style.justifyContent = Justify.SpaceBetween;
+                row.style.paddingTop = 4f;
+                row.style.paddingBottom = 4f;
+                row.Add(Text(text, 16f, false));
+                var times = new VisualElement();
+                times.style.flexDirection = FlexDirection.Row;
+                times.style.alignItems = Align.Center;
+                for (var i = 0; i < edits.Length; i++)
+                {
+                    if (i > 0)
+                    {
+                        var dash = Text("–", 16f, false);
+                        dash.style.marginLeft = 6f;
+                        dash.style.marginRight = 6f;
+                        times.Add(dash);
+                    }
+                    var capsule = new VisualElement { name = "welcome time " + edits[i] };
+                    var c = capsule.style;
+                    c.backgroundColor = Capsule;
+                    SetBorder(c, 0f, Color.clear, 10f);
+                    c.paddingLeft = 10f;
+                    c.paddingRight = 10f;
+                    c.paddingTop = 5f;
+                    c.paddingBottom = 5f;
+                    var value = Text(string.Empty, 17f, true);
+                    capsule.Add(value);
+                    times.Add(capsule);
+                    st.TimeRows[edits[i]] = capsule;
+                    st.TimeValues[edits[i]] = value;
+                }
+                row.Add(times);
+                return row;
+            }
+
+            /// <summary>The same sheet as settings': a shade (tap it to close), and a white sheet with a title, "done" and the wheels.</summary>
+            static void Sheet(BoardView v, State st, VisualElement root)
+            {
+                st.Overlay = new VisualElement { name = "welcome time sheet", pickingMode = PickingMode.Ignore };
+                Fill(st.Overlay.style);
+                st.Overlay.style.display = DisplayStyle.None;
+                st.Backdrop = new VisualElement { name = "welcome time backdrop" };
+                Fill(st.Backdrop.style);
+                st.Backdrop.style.backgroundColor = new Color(0f, 0f, 0f, 0.35f);
+                st.Overlay.Add(st.Backdrop);
+                var sheet = new VisualElement();
+                var s = sheet.style;
+                s.position = Position.Absolute;
+                s.left = 0f;
+                s.right = 0f;
+                s.bottom = 0f;
+                s.backgroundColor = Color.white;
+                s.borderTopLeftRadius = 22f;
+                s.borderTopRightRadius = 22f;
+                s.paddingLeft = 22f;
+                s.paddingRight = 22f;
+                s.paddingTop = 18f;
+                s.paddingBottom = 34f;
+                st.Overlay.Add(sheet);
+                var header = new VisualElement();
+                header.style.flexDirection = FlexDirection.Row;
+                header.style.alignItems = Align.Center;
+                header.style.justifyContent = Justify.SpaceBetween;
+                st.SheetTitle = Text(string.Empty, 22f, true);
+                header.Add(st.SheetTitle);
+                st.Done = new VisualElement { name = "welcome time done" };
+                var d = st.Done.style;
+                d.backgroundColor = Accent;
+                SetBorder(d, 0f, Color.clear, 18f);
+                d.paddingLeft = 18f;
+                d.paddingRight = 18f;
+                d.paddingTop = 7f;
+                d.paddingBottom = 7f;
+                st.Done.Add(Text("done", 18f, true));
+                header.Add(st.Done);
+                sheet.Add(header);
+                var wheels = new VisualElement();
+                wheels.style.flexDirection = FlexDirection.Row;
+                wheels.style.justifyContent = Justify.Center;
+                wheels.style.marginTop = 14f;
+                var band = new VisualElement { pickingMode = PickingMode.Ignore };
+                band.style.position = Position.Absolute;
+                band.style.left = 0f;
+                band.style.right = 0f;
+                band.style.top = TimeWheel.RowHeight * (TimeWheel.VisibleRows / 2);
+                band.style.height = TimeWheel.RowHeight;
+                band.style.backgroundColor = Capsule;
+                SetBorder(band.style, 0f, Color.clear, 10f);
+                wheels.Add(band);
+                var hours = new List<string>();
+                for (var h = 1; h <= 12; h++) hours.Add(h.ToString(CultureInfo.InvariantCulture));
+                var minutes = new List<string>();
+                for (var m = 0; m < 60; m++) minutes.Add(m.ToString("00", CultureInfo.InvariantCulture));
+                System.Action<VisualElement> font = Player != null ? Player.SetUiFont : (System.Action<VisualElement>)null;
+                st.Hours = new TimeWheel("wheel: hour", hours, 72f, font);
+                st.Minutes = new TimeWheel("wheel: minute", minutes, 72f, font);
+                st.Halves = new TimeWheel("wheel: am pm", new[] { "am", "pm" }, 72f, font);
+                wheels.Add(st.Hours);
+                wheels.Add(st.Minutes);
+                wheels.Add(st.Halves);
+                sheet.Add(wheels);
+                // A wheel settled: the time it shows becomes the setting (saved, so the nudge moves with it).
+                System.Action<int> changed = _ =>
+                {
+                    var t = st.Editing;
+                    if (t == null) return;
+                    var hour = (st.Hours.Index + 1) % 12 + (st.Halves.Index == 1 ? 12 : 0);
+                    v.Node.Set(t.Hour, hour.ToString(CultureInfo.InvariantCulture));
+                    v.Node.Set(t.Minute, st.Minutes.Index.ToString(CultureInfo.InvariantCulture));
+                    PebbleNudge.Save(v.Node);
+                };
+                st.Hours.Changed += changed;
+                st.Minutes.Changed += changed;
+                st.Halves.Changed += changed;
+                root.Add(st.Overlay);
+            }
+
+            static void Fill(IStyle s)
+            {
+                s.position = Position.Absolute;
+                s.left = 0f;
+                s.top = 0f;
+                s.right = 0f;
+                s.bottom = 0f;
             }
 
             public void Refresh(BoardView v)
@@ -463,6 +599,8 @@ namespace Pebble.Prototype
                 for (var i = 0; i < st.Dots.Count; i++) st.Dots[i].style.backgroundColor = i < step ? InkColor : new Color(InkColor.r, InkColor.g, InkColor.b, 0.2f);
                 for (var i = 0; i < WelcomeSteps; i++)
                     if (st.PictureCopies[i] != null) st.PictureCopies[i].style.display = i == step - 1 ? DisplayStyle.Flex : DisplayStyle.None;
+                // Step 3's card holds five times: its picture gives way when quiet hours are on.
+                st.PictureBox.style.display = step == 3 && !n.B("quiet_hours_off") ? DisplayStyle.None : DisplayStyle.Flex;
                 st.Skip.style.visibility = step < WelcomeSteps ? Visibility.Visible : Visibility.Hidden;
                 st.NudgeCard.style.display = step == 3 ? DisplayStyle.Flex : DisplayStyle.None;
                 st.Goals.style.display = step == 4 ? DisplayStyle.Flex : DisplayStyle.None;
@@ -502,11 +640,27 @@ namespace Pebble.Prototype
                 SetSwitch(st.Nudge, nudgeOn);
                 SetSwitch(st.Quiet, quietOn);
                 st.NudgeTimeRow.style.display = nudgeOn ? DisplayStyle.Flex : DisplayStyle.None;
-                st.NudgeTime.text = PebbleNudge.Clock(PebbleNudge.NudgeHour(n), PebbleNudge.MinuteOf(n, "nudge_minute"));
-                st.QuietLine.text = quietOn
-                    ? $"sleep {PebbleNudge.Clock(PebbleNudge.QuietFrom(n), PebbleNudge.MinuteOf(n, "quiet_from_minute"))} – {PebbleNudge.Clock(PebbleNudge.QuietTo(n), PebbleNudge.MinuteOf(n, "quiet_to_minute"))}, "
-                      + $"work {PebbleNudge.Clock(PebbleNudge.WorkFrom(n), PebbleNudge.MinuteOf(n, "work_from_minute"))} – {PebbleNudge.Clock(PebbleNudge.WorkTo(n), PebbleNudge.MinuteOf(n, "work_to_minute"))}. change them in settings."
-                    : "no nudges while you sleep or work.";
+                st.QuietTimes.style.display = quietOn ? DisplayStyle.Flex : DisplayStyle.None;
+                foreach (var t in SettingsTimes)
+                    if (st.TimeValues.TryGetValue(t.Edit, out var value))
+                        value.text = PebbleNudge.Clock(PebbleNudge.HourOf(n, t.Hour, t.DefaultHour), PebbleNudge.MinuteOf(n, t.Minute));
+                st.QuietLine.text = quietOn ? "no nudges while you sleep or work. tap a time to change it." : "no nudges while you sleep or work.";
+                // The wheels, for the time being changed (only while its switch is on).
+                var edit = step == 3 ? n.S("welcome_time") : string.Empty;
+                var time = System.Array.Find(SettingsTimes, x => x.Edit == edit);
+                var open = time != null && (time.Edit == "nudge" ? nudgeOn : quietOn);
+                st.Overlay.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!open) st.Editing = null;
+                else if (st.Editing != time)
+                {
+                    st.Editing = time;
+                    st.SheetTitle.text = time.Title;
+                    var hour = PebbleNudge.HourOf(n, time.Hour, time.DefaultHour);
+                    st.Hours.SetIndex((hour + 11) % 12);
+                    st.Minutes.SetIndex(PebbleNudge.MinuteOf(n, time.Minute));
+                    st.Halves.SetIndex(hour < 12 ? 0 : 1);
+                    st.Overlay.BringToFront();
+                }
                 var goal = int.TryParse(n.S("milestone_goal"), out var gl) ? gl : NextMilestone(n);
                 foreach (var kv in st.GoalPills) kv.Value.style.backgroundColor = kv.Key == goal ? Accent : Color.white;
             }
@@ -537,22 +691,6 @@ namespace Pebble.Prototype
                 SetBorder(s, 2f, line, 30f);
                 label = Text(string.Empty, 22f, true);
                 b.Add(label);
-                return b;
-            }
-
-            static VisualElement Round(string glyph, string name)
-            {
-                var b = new VisualElement { name = name };
-                var s = b.style;
-                s.width = 34f;
-                s.height = 34f;
-                s.alignItems = Align.Center;
-                s.justifyContent = Justify.Center;
-                s.backgroundColor = Color.white;
-                SetBorder(s, 2f, InkColor, 17f);
-                var l = Text(glyph, 20f, true);
-                l.style.unityTextAlign = TextAnchor.MiddleCenter;
-                b.Add(l);
                 return b;
             }
 
@@ -606,7 +744,7 @@ namespace Pebble.Prototype
                 return row;
             }
 
-            /// <summary>Step 3's picture: pebble's notification icon ("p." on blue) with a ringing bell's lines.</summary>
+            /// <summary>Step 3's picture: pebble's app icon (Resources/app-icon.png; "p." on blue if missing) with a notification badge.</summary>
             static VisualElement AppIcon()
             {
                 var icon = new VisualElement();
@@ -618,10 +756,15 @@ namespace Pebble.Prototype
                 s.justifyContent = Justify.Center;
                 s.backgroundColor = Accent;
                 SetBorder(s, 3f, InkColor, 30f);
-                var glyph = Text("p.", 64f, true);
-                glyph.style.color = Color.white;
-                glyph.style.unityTextAlign = TextAnchor.MiddleCenter;
-                icon.Add(glyph);
+                var art = Resources.Load<Texture2D>("app-icon");
+                if (art != null) s.backgroundImage = new StyleBackground(art);
+                else
+                {
+                    var glyph = Text("p.", 64f, true);
+                    glyph.style.color = Color.white;
+                    glyph.style.unityTextAlign = TextAnchor.MiddleCenter;
+                    icon.Add(glyph);
+                }
                 var badge = new VisualElement();
                 var b = badge.style;
                 b.position = Position.Absolute;

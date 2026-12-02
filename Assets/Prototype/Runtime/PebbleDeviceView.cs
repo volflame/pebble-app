@@ -204,8 +204,16 @@ namespace Pebble.Prototype
             icon.style.backgroundColor = (Color)new Color32(0x76, 0xB8, 0xE1, 0xFF);
             icon.style.alignItems = Align.Center;
             icon.style.justifyContent = Justify.Center;
+            icon.style.overflow = Overflow.Hidden;
             SetRadius(icon, 10f);
+            // The app's icon (Resources/app-icon.png); "p." if it's missing.
             var glyph = new Label("p.");
+            var art = Resources.Load<Texture2D>("app-icon");
+            if (art != null)
+            {
+                icon.style.backgroundImage = new StyleBackground(art);
+                glyph.style.display = DisplayStyle.None;
+            }
             glyph.style.fontSize = 22f;
             glyph.style.color = Color.white;
             glyph.style.unityTextAlign = TextAnchor.MiddleCenter;
@@ -333,6 +341,9 @@ namespace Pebble.Prototype
             }
 
             var incoming = uxml.Instantiate();
+            // Figma's board frame is white around the phone and slate parts; in a push that white slid over the old
+            // screen as a bar beside the new one. Clear, the two screens slide edge to edge.
+            if (incoming.childCount > 0) incoming[0].style.backgroundColor = Color.clear;
             incoming.AddToClassList("pebble-board"); // PebbleRuntimeTheme.tss strips Unity's default label spacing here
             var origin = IsPhone ? next.PhoneOrigin : Board.SlateOrigin;
             incoming.style.position = Position.Absolute;

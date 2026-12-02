@@ -21,6 +21,8 @@ namespace Pebble.Prototype
         readonly Toggle paired;
         readonly VisualElement hostRow;
         readonly Button nudge;
+        readonly Button erase;
+        bool eraseArmed;
         readonly TextField hostField;
         readonly ScrollView jumpList;
         PebbleNode node;
@@ -111,6 +113,28 @@ namespace Pebble.Prototype
             days.Add(new Button(() => Send("day clear")) { text = "start over" });
             // Pairing: forget every slate this phone paired with, as if it were new.
             days.Add(new Button(() => Send("slates forget")) { text = "forget my slates" });
+            // Back to a new install: every drawing, the garden, the cairn, my slates, the nudge and quiet-hours
+            // settings, and the tutorial shows again. Asks for a second tap first.
+            erase = new Button { text = "erase everything" };
+            erase.clicked += () =>
+            {
+                if (!eraseArmed)
+                {
+                    eraseArmed = true;
+                    erase.text = "tap again to erase everything";
+                    erase.schedule.Execute(() =>
+                    {
+                        eraseArmed = false;
+                        erase.text = "erase everything";
+                    }).ExecuteLater(3000);
+                    return;
+                }
+                eraseArmed = false;
+                erase.text = "erase everything";
+                Send("erase everything");
+                Close();
+            };
+            days.Add(erase);
             scroll.Add(flow);
             scroll.Add(days);
 

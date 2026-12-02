@@ -34,12 +34,38 @@ namespace Pebble.Prototype
         public static IReadOnlyList<string> SavedKeys => Saved;
 
         static string scheduled;
+        /// <summary>Bumped whenever the wanted schedule changes, so a schedule still waiting on permission is dropped
+        /// once a newer one (or "off") replaces it.</summary>
+        static int generation;
+#if UNITY_IOS && !UNITY_EDITOR
+        /// <summary>null until iOS has answered; asked once at a time.</summary>
+        static bool? authorized;
+        static bool asking;
+#endif
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => scheduled = null;
+        static void ResetStatics()
+        {
+            scheduled = null;
+            generation = 0;
 #if UNITY_IOS && !UNITY_EDITOR
-        static bool authorized;
+            authorized = null;
+            asking = false;
 #endif
+        }
+
+        /// <summary>
+        /// The app is back in front: if notifications weren't allowed, ask iOS again (it doesn't prompt twice, it just
+        /// says whether they were turned on in Settings meanwhile) and schedule the nudge if they now are.
+        /// </summary>
+        public static void Resume()
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            if (authorized == true || asking) return;
+            authorized = null;
+            scheduled = null;
+#endif
+        }
 
         public static int HourOf(IFlow f, string variable, int fallback) =>
             int.TryParse(f.S(variable), NumberStyles.Integer, CultureInfo.InvariantCulture, out var h) ? (h % 24 + 24) % 24 : fallback;
@@ -117,6 +143,15 @@ namespace Pebble.Prototype
             }
         }
 
+        /// <summary>Forgets the saved nudge and quiet-hours settings (the wizard's "erase everything").</summary>
+        public static void Forget()
+        {
+            foreach (var key in Saved) PlayerPrefs.DeleteKey(PrefPrefix + key);
+            PlayerPrefs.Save();
+            scheduled = null;
+            generation++;
+        }
+
         public static void Save(IFlow f)
         {
             foreach (var key in Saved)
@@ -134,10 +169,16 @@ namespace Pebble.Prototype
             var want = on ? time.ToString(CultureInfo.InvariantCulture) : "off";
             if (want == scheduled) return;
             scheduled = want;
+            var gen = ++generation;
 #if UNITY_IOS && !UNITY_EDITOR
             iOSNotificationCenter.RemoveScheduledNotification(DailyId);
-            if (on) host.StartCoroutine(Authorized(() => iOSNotificationCenter.ScheduleNotification(Make(DailyId,
-                new iOSNotificationCalendarTrigger { Hour = hour, Minute = minute, Second = 0, Repeats = true }))));
+            // Local time, every day (no year, month or day), replacing any earlier one with the same id.
+            if (on) host.StartCoroutine(Authorized(() =>
+            {
+                if (gen != generation) return;
+                iOSNotificationCenter.ScheduleNotification(Make(DailyId,
+                    new iOSNotificationCalendarTrigger { Hour = hour, Minute = minute, Second = 0, UtcTime = false, Repeats = true }));
+            }));
 #endif
             Debug.Log(on ? $"[pebble] daily nudge scheduled for {Clock(hour, minute)} every day." : "[pebble] daily nudge off.");
         }
@@ -173,19 +214,25 @@ namespace Pebble.Prototype
             Trigger = trigger
         };
 
-        /// <summary>Asks once for permission to show notifications, then runs <paramref name="then"/> if allowed.</summary>
+        /// <summary>
+        /// Asks for permission to show notifications (iOS prompts the first time only; one request at a time), then runs
+        /// <paramref name="then"/> if allowed.
+        /// </summary>
         static IEnumerator Authorized(Action then)
         {
-            if (!authorized)
+            while (asking) yield return null;
+            if (authorized == null)
             {
+                asking = true;
                 using (var req = new AuthorizationRequest(AuthorizationOption.Alert | AuthorizationOption.Badge | AuthorizationOption.Sound, false))
                 {
                     while (!req.IsFinished) yield return null;
                     authorized = req.Granted;
-                    if (!authorized) Debug.LogWarning($"[pebble] notifications not allowed ({req.Error}).");
+                    if (!req.Granted) Debug.LogWarning($"[pebble] notifications not allowed ({req.Error}); turn them on in Settings > pebble.");
                 }
+                asking = false;
             }
-            if (authorized) then();
+            if (authorized == true) then();
         }
 #endif
     }

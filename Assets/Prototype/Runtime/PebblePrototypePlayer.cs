@@ -100,6 +100,8 @@ namespace Pebble.Prototype
         {
             if (paused) return;
             foreach (var n in nodes) n.Reconnect();
+            // Notifications may have been turned on in Settings while the app was away.
+            PebbleNudge.Resume();
         }
 
         void Update()

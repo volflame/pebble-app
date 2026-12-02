@@ -75,6 +75,33 @@ namespace Pebble.Prototype
         ScreenTransition lastTransition, tapTransition;
         /// <summary>The board shown before the current one (going there again is going back).</summary>
         string previousBoard;
+        /// <summary>
+        /// The screens you came through, oldest first (home at the bottom). A tap to a new screen pushes it on; going to
+        /// one already in the history (a back arrow, "back home", ...) takes off the screens above it, which slide out
+        /// to the right the way they came in. Timed steps (fades) replace the top.
+        /// </summary>
+        readonly List<string> history = new List<string>();
+
+        /// <summary>The history's name for a board: home's variants (slate or not, "connect first") are one screen.</summary>
+        static string ScreenOf(string key)
+        {
+            switch (key)
+            {
+                case "01-home--not-connected":
+                case "04-home":
+                case "01b-connect-first":
+                    return "home";
+                case "22b-slate-settings--not-connected":
+                    return "22-slate---timer";
+                default:
+                    return key;
+            }
+        }
+
+        /// <summary>The screens in the history, oldest first (for the self-test).</summary>
+        public IReadOnlyList<string> History => history;
+        /// <summary>How the last screen change looked.</summary>
+        public ScreenTransition LastTransition => lastTransition;
         int seq;
         bool dirty, inAction;
         string pendingBoard;
@@ -146,6 +173,7 @@ namespace Pebble.Prototype
             TimerOn = false;
             TimerLeft = 0f;
             if (Mode == Kind.Host) ToSlates(new NetMsg { t = "clear" });
+            history.Clear();
             Navigate(PebbleFlow.StartBoard, 0f);
         }
 
@@ -298,6 +326,21 @@ namespace Pebble.Prototype
                     ClearGarden();
                     Set("days", "0");
                     Set("stone_new", false);
+                    break;
+                case "erase" when parts.Length > 1 && parts[1] == "everything":
+                    // A brand-new install: no drawings, garden, cairn, slates paired before, nudge or quiet-hours
+                    // settings, and the first-time tutorial shows again. The device's role and phone address stay.
+                    PlayerPrefs.DeleteKey(StonesKey);
+                    PlayerPrefs.DeleteKey(OldDaysKey);
+                    PlayerPrefs.DeleteKey(MySlatesKey);
+                    PlayerPrefs.DeleteKey(PebbleHifi.WelcomedKey);
+                    PlayerPrefs.Save();
+                    PebbleNudge.Forget();
+                    DayOffset = 0;
+                    redo.Clear();
+                    ClearGarden();
+                    Restart();
+                    Debug.Log("[pebble] erased everything: back to a new install.");
                     break;
                 case "timer" when parts.Length > 2 && parts[1] == "add" && float.TryParse(parts[2], out var minutes):
                     AddTime(minutes);
@@ -596,7 +639,17 @@ namespace Pebble.Prototype
         {
             Set("garden_highlight", false);
             Set("garden_sel", id);
-            Go("14-drawing-detail", 0.25f);
+            Push("14-drawing-detail");
+        }
+
+        /// <summary>Goes to <paramref name="boardKey"/> the way a tap on a button does: the new screen pushes in. For the
+        /// pebbles and cards the hi-fi adds, which aren't Figma taps.</summary>
+        public void Push(string boardKey, float fadeSeconds = 0.25f)
+        {
+            var was = tapTransition;
+            tapTransition = ScreenTransition.Push;
+            try { Go(boardKey, fadeSeconds); }
+            finally { tapTransition = was; }
         }
 
         // ---- My garden ----------------------------------------------------------------------
@@ -732,7 +785,33 @@ namespace Pebble.Prototype
                 return;
             }
             var transition = fade > 0f ? tapTransition : ScreenTransition.Fade;
-            if (transition == ScreenTransition.Push && key == previousBoard) transition = ScreenTransition.Back;
+            var screen = ScreenOf(key);
+            var at = history.LastIndexOf(screen);
+            if (transition == ScreenTransition.Fade)
+            {
+                // A timed step (or the wizard's jump): this screen takes the top's place.
+                if (at >= 0) history.RemoveRange(at + 1, history.Count - at - 1);
+                else if (history.Count > 0) history[history.Count - 1] = screen;
+                else history.Add(screen);
+            }
+            else if (at >= 0 && at < history.Count - 1)
+            {
+                // Back to a screen underneath: the ones above it come off, last in first out.
+                history.RemoveRange(at + 1, history.Count - at - 1);
+                transition = ScreenTransition.Back;
+            }
+            else if (at == history.Count - 1 && at >= 0)
+            {
+                // The same screen in another state (home with or without a slate, a pop-up over it).
+                transition = ScreenTransition.Fade;
+            }
+            else if (transition == ScreenTransition.Back)
+            {
+                // A back button to a screen that isn't in the history: it goes underneath, in the top's place.
+                if (history.Count > 0) history[history.Count - 1] = screen;
+                else history.Add(screen);
+            }
+            else history.Add(screen);
             previousBoard = Board;
             Board = key;
             lastFade = fade;

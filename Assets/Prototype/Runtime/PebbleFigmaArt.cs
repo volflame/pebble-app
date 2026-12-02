@@ -46,6 +46,12 @@ namespace Pebble.Prototype
 
         static readonly SlateGlyphDecorator SlateGlyphs = new SlateGlyphDecorator();
 
+        /// <summary>
+        /// 19's pebble <paramref name="index"/> (0, 2, 4: yours, outlined red; 1, 3, 5: Sam's, blue) drawn into
+        /// <paramref name="e"/>, a 104x90 frame, for the 2D shared garden's own pebbles.
+        /// </summary>
+        public static void DrawSharedPebble(VisualElement e, int index) => GardenPebblesDecorator.DrawPebble(e, index);
+
         // ---------------------------------------------------------------------------------------------------------
         // Slate glyphs
 
@@ -222,29 +228,33 @@ namespace Pebble.Prototype
             {
                 if (!v.IsPhone) return;
                 foreach (var s in Specs)
+                    if (v.IsMine(s.Path) && v.Get(s.Path) is VisualElement e) Draw(e, s);
+            }
+
+            /// <summary>Draws pebble <paramref name="index"/> of the six (Figma's order: yours at 0, 2, 4, Sam's at 1, 3, 5).</summary>
+            public static void DrawPebble(VisualElement e, int index) => Draw(e, Specs[((index % 6) + 6) % 6]);
+
+            static void Draw(VisualElement e, Spec spec)
+            {
+                e.AddToClassList(ArtClass);
+                e.generateVisualContent += ctx =>
                 {
-                    if (!v.IsMine(s.Path) || !(v.Get(s.Path) is VisualElement e)) continue;
-                    var spec = s;
-                    e.AddToClassList(ArtClass);
-                    e.generateVisualContent += ctx =>
-                    {
-                        var k = e.layout.width / spec.Frame.x;
-                        if (!(k > 0f)) return;
-                        var p = ctx.painter2D;
-                        var size = spec.Size * spec.Scale;
-                        // Figma strokes these 2 px inside: fill the outline, then stroke 1 px in from its edge.
-                        p.fillColor = PebbleGrey;
-                        Shape(p, spec.Shape, spec.Offset, spec.Scale, Vector2.one, size, k);
-                        p.Fill();
-                        p.strokeColor = spec.Outline;
-                        p.lineWidth = 2f * k;
-                        p.lineJoin = LineJoin.Round;
-                        var inset = new Vector2((size.x - 2f) / size.x, (size.y - 2f) / size.y);
-                        Shape(p, spec.Shape, spec.Offset, spec.Scale, inset, size, k);
-                        p.Stroke();
-                    };
-                    e.MarkDirtyRepaint();
-                }
+                    var k = e.layout.width / spec.Frame.x;
+                    if (!(k > 0f)) return;
+                    var p = ctx.painter2D;
+                    var size = spec.Size * spec.Scale;
+                    // Figma strokes these 2 px inside: fill the outline, then stroke 1 px in from its edge.
+                    p.fillColor = PebbleGrey;
+                    Shape(p, spec.Shape, spec.Offset, spec.Scale, Vector2.one, size, k);
+                    p.Fill();
+                    p.strokeColor = spec.Outline;
+                    p.lineWidth = 2f * k;
+                    p.lineJoin = LineJoin.Round;
+                    var inset = new Vector2((size.x - 2f) / size.x, (size.y - 2f) / size.y);
+                    Shape(p, spec.Shape, spec.Offset, spec.Scale, inset, size, k);
+                    p.Stroke();
+                };
+                e.MarkDirtyRepaint();
             }
 
             public void Refresh(BoardView v) { }

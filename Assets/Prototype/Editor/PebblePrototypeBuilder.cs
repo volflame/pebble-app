@@ -114,6 +114,9 @@ namespace Pebble.Prototype.EditorTools
             PlayerSettings.runInBackground = true;
             PlayerSettings.iOS.requiresFullScreen = true;
             PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneAndiPad;
+            // The app icon: the team's pebble (Untitled Artwork 7) on pebble blue.
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Prototype/Resources/app-icon.png");
+            if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
         }
 
         [MenuItem("Pebble/Run Sync Self-Test", false, 2)]

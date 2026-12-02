@@ -79,6 +79,8 @@ namespace Pebble.Prototype
                 f.Set("milestone_goal", Draft(f).ToString());
                 f.Set("goal_edit", false);
             });
+            foreach (var key in CairnKeys)
+                if (key != "15-cairn") boards[key].Decorate(new CairnBackdropDecorator());
             // Leaving milestones closes the page.
             Before(boards, "15-cairn", "btn: back", f => f.Set("goal_edit", false));
 
@@ -95,6 +97,43 @@ namespace Pebble.Prototype
         }
 
         const float CountWordLift = 8f;
+
+        /// <summary>
+        /// 10c/10d/12c/12d, the cairn growing after a drawing: milestones' own picture (15's, whose ground has its ledge
+        /// lines) instead of Figma's plainer one, so the animation and milestones look the same.
+        /// </summary>
+        sealed class CairnBackdropDecorator : IBoardDecorator
+        {
+            static readonly int[] Plain = { 0, 0, 0 }, Holder = { 0, 0, 1 };
+
+            public IEnumerable<int[]> Paths
+            {
+                get
+                {
+                    yield return Plain;
+                    yield return Holder;
+                }
+            }
+
+            public void Attach(BoardView v)
+            {
+                if (!v.IsPhone || !(v.Get(Holder) is VisualElement holder)) return;
+                var source = Screens != null ? Screens.Get("15-cairn") : null;
+                var picture = source == null ? null : Board.Resolve(source.Instantiate(), Holder);
+                if (picture == null)
+                {
+                    Debug.LogWarning("[pebble] hi-fi: no milestones picture for " + v.Board.Key + ".");
+                    return;
+                }
+                picture.RemoveFromHierarchy();
+                picture.name = "milestones picture";
+                picture.pickingMode = PickingMode.Ignore;
+                holder.Add(picture);
+                if (v.Get(Plain) is VisualElement plain) plain.style.display = DisplayStyle.None;
+            }
+
+            public void Refresh(BoardView v) { }
+        }
 
         /// <summary>
         /// 15: "set milestone" in the header opens a page that slides in over milestones: how many drawings until

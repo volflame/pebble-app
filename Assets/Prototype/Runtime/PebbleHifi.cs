@@ -89,6 +89,10 @@ namespace Pebble.Prototype
 
             boards["22-slate---timer"].Decorate(new TimerChoiceDecorator(PebbleNodes.Timer3, PebbleNodes.Timer5, PebbleNodes.Timer10));
             boards["22b-slate-settings--not-connected"].Decorate(new TimerChoiceDecorator(PebbleNodes.Timer3NotConnected, PebbleNodes.Timer5NotConnected, PebbleNodes.Timer10NotConnected));
+            // Figma drew 3 min's knob as a child shown by "timer3"; the decorator draws all three knobs on the buttons
+            // themselves, so that child (which left a white ring inside the outline) goes.
+            Unbind(boards["22-slate---timer"], "timer3", Append(PebbleNodes.Timer3, 0));
+            Unbind(boards["22b-slate-settings--not-connected"], "timer3", Append(PebbleNodes.Timer3NotConnected, 0));
 
             // The pebble you picked flies along the rainbow (phone -> slate, and back with the drawing) in one
             // smooth motion, replacing Figma's stepwise flipbook frames, which also always showed pebble 1.
@@ -361,6 +365,10 @@ namespace Pebble.Prototype
             ApplyFlow(boards);
             // The welcome screen's ripple, and the first-time tutorial over home.
             ApplyWelcome(boards);
+            // Sharing with Sam: real drawings to pick, Sam's pebble in a white box, and a garden you drag around.
+            ApplyShared(boards);
+            // The white header bar on every screen with a title row, after the decorators that restyle Figma's top fade.
+            ApplyHeaderBars(boards);
 
             // Last, so it sees the colours every other decorator set: grey text is black everywhere (and small white
             // text on the phone's sky-blue pills and cards), so nothing is hard to read against its background.
@@ -777,14 +785,17 @@ namespace Pebble.Prototype
                         v.Data[buttons] = new KeyValuePair<VisualElement, VisualElement>(undo, redo);
                     }
 
-                    // Tools, after a gap: pencil, eraser, paint bucket. The one in use is blue.
+                    // Tools, in the canvas's top right corner: pencil, eraser, paint bucket. The one in use is blue.
                     var toolButtons = new List<VisualElement>();
                     for (var k = 0; k < ToolNames.Length; k++)
                     {
                         if (undo.parent == null || !(CopyOf(v, PebbleNodes.DrawUndo) is VisualElement button)) break;
                         var tool = k;
                         button.name = "slate: tool " + ToolNames[k];
-                        button.style.left = 48f + 2f * (96f + 16f) + 24f + k * (96f + 16f);
+                        // Top right of the canvas, level with the swatches (their 64 px row centres 60 px down).
+                        button.style.left = StyleKeyword.Auto;
+                        button.style.right = 48f + (ToolNames.Length - 1 - k) * (96f + 16f);
+                        button.style.top = 12f;
                         if (button.childCount > 0)
                         {
                             var icon = button[0];
@@ -901,6 +912,7 @@ namespace Pebble.Prototype
         {
             readonly int[] frame;
             readonly bool kept;
+            readonly Func<PebbleNode, List<Stroke>> pick;
 
             /// <param name="kept">Show the drawing kept in my garden rather than the one just drawn.</param>
             public PreviewDecorator(int[] frame, bool kept)
@@ -909,7 +921,16 @@ namespace Pebble.Prototype
                 this.kept = kept;
             }
 
-            List<Stroke> Source(BoardView v) => kept ? v.Node.KeptStrokes : v.Node.Strokes;
+            /// <param name="pick">The drawing to show (empty or null: Figma's picture stays).</param>
+            public PreviewDecorator(int[] frame, Func<PebbleNode, List<Stroke>> pick)
+            {
+                this.frame = frame;
+                this.pick = pick;
+            }
+
+            List<Stroke> Source(BoardView v) => pick != null ? pick(v.Node) ?? Empty : kept ? v.Node.KeptStrokes : v.Node.Strokes;
+
+            static readonly List<Stroke> Empty = new List<Stroke>();
 
             public IEnumerable<int[]> Paths
             {
@@ -1771,14 +1792,47 @@ namespace Pebble.Prototype
             public void Refresh(BoardView v) { }
         }
 
+        /// <summary>Every screen with a title row gets home's white bar behind its status bar, back arrow and title.</summary>
+        static void ApplyHeaderBars(Dictionary<string, Board> boards)
+        {
+            void Bar(int[] fade, int[] title, IEnumerable<string> keys)
+            {
+                var next = (int[])title.Clone();
+                next[next.Length - 1]++;
+                foreach (var key in keys)
+                    if (boards.TryGetValue(key, out var b)) b.Decorate(new HeaderBarDecorator(fade, title, next));
+            }
+            var flipbooks = new List<string>();
+            foreach (var key in boards.Keys)
+                if (key.StartsWith("06b-", StringComparison.Ordinal) || key.StartsWith("06c-", StringComparison.Ordinal) || key.StartsWith("09r-", StringComparison.Ordinal))
+                    flipbooks.Add(key);
+            Bar(new[] { 0, 0, 0 }, new[] { 0, 0, 3 }, new[]
+            {
+                "02-connect", "13a-past-pebble--cat-loaf", "13ax-toss---cat-loaf", "13b-past-pebble--mountains", "13bx-toss---mountains",
+                "13c-my-garden--pooled", "14-drawing-detail", "14x-toss---today", "16b-shared-gardens--list", "16i-inbox", "17-invite",
+                "17s-link-copied", "19b-your-pebble-in-garden", "21-Sam-s-pebble", "22-slate---timer", "22b-slate-settings--not-connected"
+            });
+            Bar(new[] { 0, 0, 2 }, new[] { 0, 0, 5 }, new[]
+            {
+                "05-pick-a-prompt", "10c-cairn--today", "10d-cairn--1--landed", "12c-cairn--today", "12d-cairn--1--landed", "13-my-garden",
+                "15-cairn", "19-garden-with-Sam"
+            });
+            Bar(new[] { 0, 2, 0 }, new[] { 0, 2, 3 }, new[] { "16-shared-gardens", "20-pick-pebbles-for-Sam--pooled", "20b-pick-pebbles--from-garden" });
+            Bar(new[] { 0, 2, 0 }, new[] { 0, 2, 2 }, new[] { "06-your-pick" });
+            Bar(new[] { 0, 1, 0 }, new[] { 0, 1, 3 }, new[] { "07-prompt-on-slate" });
+            Bar(new[] { 0, 0, 0 }, new[] { 0, 0, 2 }, flipbooks);
+        }
+
         /// <summary>
-        /// Home's header bar: white from the top of the screen (behind the status bar) to just under "pebble." and the
-        /// slate pill, with an ink rule along its bottom like the tiles' outlines. Figma's top fade becomes the bar, so
-        /// it stays behind everything; the gap under the title row grows so what follows clears the rule.
+        /// The header bar: white from the top of the screen (behind the status bar) to just under the title row, with an
+        /// ink rule along its bottom like the tiles' outlines. Figma's top fade becomes the bar, so it stays behind
+        /// everything that follows it (a garden scrolls under it). What follows the title row moves down to clear the
+        /// rule, and anything on the bar that was drawn for a coloured background (white text, a white pill with a
+        /// pale outline) is recoloured to read on white.
         /// </summary>
         sealed class HeaderBarDecorator : IBoardDecorator
         {
-            const float Below = 14f, Rule = 3f, Clearance = 18f;
+            const float Below = 14f, Rule = 3f, Clearance = 18f, UnderLabel = 10f;
             static readonly Color BarColor = Color.white;
             readonly int[] fade, title, gap;
 
@@ -1799,20 +1853,65 @@ namespace Pebble.Prototype
                 }
             }
 
+            static bool Pale(Color c) => c.a > 0.5f && c.r > 0.75f && c.g > 0.75f && c.b > 0.75f;
+
+            /// <summary>True when nothing between <paramref name="e"/> and the title row has a fill of its own (white text on a
+            /// blue pill stays white).</summary>
+            static bool OnBar(VisualElement e, VisualElement root)
+            {
+                for (var p = e; p != null && p != root; p = p.hierarchy.parent)
+                    if (p.style.backgroundColor.keyword == StyleKeyword.Undefined && p.style.backgroundColor.value.a > 0.05f) return false;
+                return true;
+            }
+
+            /// <summary>Recolours what sits on the bar so it reads on white.</summary>
+            static void OnWhite(VisualElement root)
+            {
+                root.Query<VisualElement>().ForEach(e =>
+                {
+                    var s = e.style;
+                    if (e is TextElement && s.color.keyword == StyleKeyword.Undefined && Pale(s.color.value) && OnBar(e, root)) s.color = InkColor;
+                    if (s.backgroundColor.keyword == StyleKeyword.Undefined && Pale(s.backgroundColor.value) && e != root)
+                    {
+                        // A white pill or button: an ink outline instead of a pale one (or none).
+                        var w = Mathf.Max(2f, s.borderTopWidth.value);
+                        s.borderTopWidth = w;
+                        s.borderBottomWidth = w;
+                        s.borderLeftWidth = w;
+                        s.borderRightWidth = w;
+                        s.borderTopColor = InkColor;
+                        s.borderBottomColor = InkColor;
+                        s.borderLeftColor = InkColor;
+                        s.borderRightColor = InkColor;
+                    }
+                });
+            }
+
             public void Attach(BoardView v)
             {
                 if (!v.IsPhone || !(v.Get(fade) is VisualElement bar) || !(v.Get(title) is VisualElement row)) return;
-                if (row.Q<Label>()?.text != "pebble.")
-                {
-                    Debug.LogWarning($"[pebble] hi-fi: {v.Board.Key} has no 'pebble.' title row at {string.Join(",", title)}.");
-                    return;
-                }
+                bar.name = "header bar";
+                bar.style.display = DisplayStyle.Flex;
                 bar.style.backgroundImage = StyleKeyword.None;
                 bar.style.backgroundColor = BarColor;
                 bar.style.borderBottomWidth = Rule;
                 bar.style.borderBottomColor = InkColor;
-                if (v.Get(gap) is VisualElement g && g.childCount == 0 && !(g is TextElement))
-                    g.style.height = Below + Rule + Clearance;
+                // The status row between them sits on the bar too: no fill of its own (06's was a pale-blue band).
+                var parent = bar.hierarchy.parent;
+                if (parent != null && row.hierarchy.parent == parent)
+                    for (int i = parent.hierarchy.IndexOf(bar) + 1, end = parent.hierarchy.IndexOf(row); i < end; i++)
+                        parent.hierarchy[i].style.backgroundColor = Color.clear;
+                OnWhite(row);
+                if (v.Get(gap) is VisualElement g && g.style.position.value != Position.Absolute)
+                {
+                    var want = Below + Rule + Clearance;
+                    if (g is TextElement || g.childCount > 0)
+                        g.style.marginTop = Below + Rule + UnderLabel;
+                    else if (g.style.flexGrow.value > 0f)
+                        g.style.minHeight = want;
+                    else if (g.style.height.keyword != StyleKeyword.Undefined || g.style.height.value.value < want)
+                        g.style.height = want;
+                }
                 row.RegisterCallback<GeometryChangedEvent>(_ =>
                 {
                     var h = row.layout.yMax + Below + Rule;
@@ -2335,7 +2434,6 @@ namespace Pebble.Prototype
                 scroll.style.top = Top;
                 scroll.style.width = Width;
                 scroll.style.height = view;
-                scroll.RegisterCallback<ClickEvent>(e => e.StopPropagation());
                 var content = new VisualElement { pickingMode = PickingMode.Ignore };
                 content.style.width = Width;
                 content.style.height = height;
@@ -2492,6 +2590,7 @@ namespace Pebble.Prototype
             static void Mark(VisualElement e, bool on)
             {
                 if (e == null) return;
+                if (e.childCount > 0 && !(e[0] is TextElement)) e[0].style.display = DisplayStyle.None;
                 e.style.backgroundColor = on ? Color.white : Color.clear;
                 SetBorder(e.style, on ? 3f : 0f, Accent, 26f);
             }
