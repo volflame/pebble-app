@@ -470,6 +470,12 @@ namespace Pebble.Prototype
             Check(FindLabel(slate, l => l.text == "+1 min") == null && FindLabel(slate, l => l.text == "done") != null
                 && FindLabel(phone, l => l.text == "+ 1 min") == null && FindLabel(phone, l => l.text == "I'm done") != null,
                 "the second time's up only offers 'done', on both devices");
+            {
+                var doneWord = FindLabel(slate, l => l.text == "done");
+                var stoneButton = doneWord?.parent;
+                var off = doneWord != null && stoneButton != null ? doneWord.worldBound.center.x - stoneButton.worldBound.center.x : 999f;
+                Check(Mathf.Abs(off) < 3f, $"'done' sits in the middle of its stone ({off:0.0} px off)");
+            }
             Tap(slate, "btn: +2 min", Check);
             yield return Wait(0.4f);
             Check(phone.Board == PebbleNode.TimesUpBoard && !phone.TimerOn, "a second extension is refused");

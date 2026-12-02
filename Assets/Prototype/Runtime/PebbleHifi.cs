@@ -2622,7 +2622,15 @@ namespace Pebble.Prototype
                     v.Get(part)?.Query<Label>().ForEach(l =>
                     {
                         var i = Array.IndexOf(figma, l.text.Trim());
-                        if (i >= 0) found.Add(new KeyValuePair<Label, int>(l, i));
+                        if (i < 0) return;
+                        found.Add(new KeyValuePair<Label, int>(l, i));
+                        // The slate's stone button centres "no" with a fixed margin (it's 54 px wide), so "done" hung
+                        // off to the right: it's centred by its own width instead.
+                        if (figma[i] == "no")
+                        {
+                            l.style.marginLeft = 0f;
+                            l.style.translate = new Translate(Length.Percent(-50f), 0f);
+                        }
                     });
                 v.Data[this] = found;
                 Refresh(v);
