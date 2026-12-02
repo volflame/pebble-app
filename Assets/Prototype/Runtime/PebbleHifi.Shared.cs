@@ -54,7 +54,21 @@ namespace Pebble.Prototype
 
             // The garden with Sam: drag it around; your pebbles open your drawing, Sam's open Sam's.
             var garden = boards["19-garden-with-Sam"];
-            garden.Decorate(new SharedGardenDecorator(new[] { 0, 0, 1 }, new[] { 0, 0, 9 }));
+            var mine = boards["13-my-garden"];
+            garden.Decorate(new SharedGardenDecorator(new[] { 0, 0, 1 }, new[] { 0, 0, 9 },
+                new[] { PathOf(mine, "btn: pebble 1"), PathOf(mine, "btn: pebble 2") }, new[] { 0, 0, 7, 0 }, new[] { 0, 0, 7, 3 }));
+            // "choose what you share": a white outline, so the blue button stands off the green (like "invite someone").
+            int[] chooseButton = PathOf(garden, "btn: choose what you share");
+            garden.Decorate(new TweakDecorator(true, new[] { chooseButton }, v =>
+            {
+                if (v.Get(chooseButton) is VisualElement b) SetBorder(b.style, 3f, Color.white, 30f);
+            }));
+            // No "tap a pebble to pick it up" over the garden: the pebbles pass under it, and it distracted.
+            int[] hint = { 0, 0, 11 };
+            garden.Decorate(new TweakDecorator(true, new[] { hint }, v =>
+            {
+                if (v.Get(hint) is VisualElement h) h.style.display = DisplayStyle.None;
+            }));
 
             // Your pebble in the shared garden: the drawing, its prompt, and when it was drawn.
             var yours = boards["19b-your-pebble-in-garden"];
@@ -265,17 +279,22 @@ namespace Pebble.Prototype
         /// <summary>
         /// 19, the garden with Sam: a pond garden bigger than the screen (Resources/pond-world.png, 2 px per point, built by
         /// Tools/makepond.py from Figma's one-screen pond; that picture if it's missing) that you drag around in both
-        /// directions. Your shared drawings and Sam's three pebbles (Figma's six designs, red and blue) take turns on the spots
-        /// around the middle, on grass clear of the water and rocks. Yours open your drawing (19b), Sam's open 21.
+        /// directions. Your shared drawings and Sam's three pebbles take turns on the spots around the middle, on grass clear
+        /// of the water and rocks. They are my garden's pebbles (each of yours looks as it does in my garden) with the outline
+        /// in the legend's colour: red yours, blue Sam's; the legend's swatches are the same pebbles. Yours open your drawing
+        /// (19b), Sam's open 21.
         /// </summary>
         sealed class SharedGardenDecorator : IBoardDecorator
         {
             const float PxPerPoint = 2f;
-            static readonly Vector2 OneScreen = new Vector2(402f, 874f), PebbleSize = new Vector2(104f, 90f);
+            static readonly Vector2 OneScreen = new Vector2(402f, 874f);
+            // My garden's two pebbles (Figma 13), at my garden's scale.
+            static readonly Vector2[] Native = { new Vector2(140f, 79f), new Vector2(150f, 85f) };
+            const float PebbleScale = 0.86f;
+            static readonly Color YoursColor = new Color32(0xFF, 0x00, 0x00, 0xFF), SamsColor = new Color32(0x27, 0x00, 0xD4, 0xFF);
             /// <summary>Where the garden opens and what the spots are sorted around (points).</summary>
             static readonly Vector2 Middle = new Vector2(603f, 814f);
-            // Figma's pebbles in the plot: yours at 0, 2, 4 and Sam's at 1, 3, 5.
-            static readonly int[] YourDesigns = { 0, 2, 4 }, SamDesigns = { 1, 3, 5 };
+            const int SamPebbles = 3;
             // From Tools/makepond.py: a staggered grid over the grass, nearest the middle first (points).
             static readonly Vector2[] Spots =
             {
@@ -291,7 +310,8 @@ namespace Pebble.Prototype
                 new Vector2(225f, 150f), new Vector2(75f, 1400f), new Vector2(1125f, 150f), new Vector2(75f, 150f)
             };
 
-            readonly int[] backdrop, plot;
+            readonly int[] backdrop, plot, legendYours, legendSams;
+            readonly int[][] designs;
 
             static bool loaded;
             static Texture2D worldArt;
@@ -309,14 +329,21 @@ namespace Pebble.Prototype
                 public VisualElement Ground, Backdrop;
                 public string Sig;
                 public bool Dragged;
+                /// <summary>Where the garden opens: the middle of its pebbles (garden points).</summary>
+                public Vector2 Focus;
             }
 
             /// <param name="backdrop">Figma's one-screen pond: hidden, the big pond garden replaces it.</param>
             /// <param name="plot">Figma's box of six pebbles: kept for its room in the layout, but invisible.</param>
-            public SharedGardenDecorator(int[] backdrop, int[] plot)
+            /// <param name="designs">My garden's two pebbles, on 13.</param>
+            /// <param name="legendYours">The legend's swatch for yours; <paramref name="legendSams"/> for Sam's.</param>
+            public SharedGardenDecorator(int[] backdrop, int[] plot, int[][] designs, int[] legendYours, int[] legendSams)
             {
                 this.backdrop = backdrop;
                 this.plot = plot;
+                this.designs = designs;
+                this.legendYours = legendYours;
+                this.legendSams = legendSams;
             }
 
             public IEnumerable<int[]> Paths
@@ -325,7 +352,50 @@ namespace Pebble.Prototype
                 {
                     yield return backdrop;
                     yield return plot;
+                    yield return legendYours;
+                    yield return legendSams;
                 }
+            }
+
+            /// <summary>One of my garden's pebbles (a copy of Figma 13's), its outline layer in <paramref name="outline"/>.</summary>
+            VisualElement GardenPebble(int design, bool flip, Color outline)
+            {
+                var source = Screens != null ? Screens.Get("13-my-garden") : null;
+                var e = source == null ? null : Board.Resolve(source.Instantiate(), designs[design & 1]);
+                if (e == null) return null;
+                e.RemoveFromHierarchy();
+                var s = e.style;
+                s.display = DisplayStyle.Flex;
+                s.visibility = Visibility.Visible;
+                s.position = Position.Absolute;
+                s.left = 0f;
+                s.top = 0f;
+                if (flip) s.scale = new Scale(new Vector2(-1f, 1f));
+                // Figma's pebble is a body, a shade and an outline (tinted #1A1A1A); the outline takes the colour.
+                if (e.childCount > 2) e[2].style.unityBackgroundImageTintColor = outline;
+                SetPicking(e, false);
+                return e;
+            }
+
+            /// <summary>The legend's swatch becomes a small pebble with the same outline as the ones in the garden.</summary>
+            void Swatch(BoardView v, int[] path, Color outline, string name)
+            {
+                if (!(v.Get(path) is VisualElement old) || !(old.hierarchy.parent is VisualElement row)) return;
+                var holder = new VisualElement { name = name, pickingMode = PickingMode.Ignore };
+                var h = holder.style;
+                h.width = 28f;
+                h.height = 24f;
+                h.flexShrink = 0f;
+                var pebble = GardenPebble(0, false, outline);
+                if (pebble != null)
+                {
+                    pebble.style.width = 28f;
+                    pebble.style.height = 28f * Native[0].y / Native[0].x;
+                    pebble.style.top = (24f - 28f * Native[0].y / Native[0].x) * 0.5f;
+                    holder.Add(pebble);
+                }
+                row.hierarchy.Insert(row.hierarchy.IndexOf(old), holder);
+                old.style.display = DisplayStyle.None;
             }
 
             static Texture2D WorldArt()
@@ -345,6 +415,8 @@ namespace Pebble.Prototype
             public void Attach(BoardView v)
             {
                 if (!v.IsPhone || !(v.Get(backdrop) is VisualElement picture) || picture.hierarchy.parent == null) return;
+                Swatch(v, legendYours, YoursColor, "legend: yours");
+                Swatch(v, legendSams, SamsColor, "legend: Sam's");
                 if (v.Get(plot) is VisualElement box)
                 {
                     box.style.visibility = Visibility.Hidden;
@@ -394,17 +466,27 @@ namespace Pebble.Prototype
                 parent.hierarchy.Insert(parent.hierarchy.IndexOf(picture) + 1, st.Scroll);
                 picture.style.display = DisplayStyle.None;
                 PanWithMouse(st.Scroll, d => st.Dragged = d);
-                var focus = art != null ? Middle : world * 0.5f;
+                st.Focus = art != null ? Middle : world * 0.5f;
                 EventCallback<GeometryChangedEvent> settle = null;
                 settle = _ =>
                 {
                     st.Scroll.UnregisterCallback(settle);
-                    st.Scroll.schedule.Execute(() =>
+                    // The scroll view clamps to its scrollers' range, which can lag a frame behind the layout: try until it takes.
+                    var tries = 0;
+                    void Go()
                     {
                         var view = st.Scroll.contentViewport.layout.size;
-                        var max = Vector2.Max(Vector2.zero, st.Scroll.contentContainer.layout.size - view);
-                        st.Scroll.scrollOffset = new Vector2(Mathf.Clamp(focus.x - view.x * 0.5f, 0f, max.x), Mathf.Clamp(focus.y - view.y * 0.5f, 0f, max.y));
-                    });
+                        var content = st.Scroll.contentContainer.layout.size;
+                        if (view.x > 1f && view.y > 1f && content.x > 1f && content.y > 1f)
+                        {
+                            var max = Vector2.Max(Vector2.zero, content - view);
+                            var want = new Vector2(Mathf.Clamp(st.Focus.x - view.x * 0.5f, 0f, max.x), Mathf.Clamp(st.Focus.y - view.y * 0.5f, 0f, max.y));
+                            st.Scroll.scrollOffset = want;
+                            if ((st.Scroll.scrollOffset - want).sqrMagnitude < 1f) return;
+                        }
+                        if (++tries < 60) st.Scroll.schedule.Execute(Go).ExecuteLater(16);
+                    }
+                    st.Scroll.schedule.Execute(Go);
                 };
                 st.Scroll.RegisterCallback(settle);
                 v.Data[this] = st;
@@ -421,36 +503,42 @@ namespace Pebble.Prototype
                 st.Sig = sig.ToString();
                 st.Ground.Clear();
                 st.Ground.Add(st.Backdrop);
-                // Yours and Sam's take turns on the spots nearest the middle.
+                // Yours and Sam's take turns on the spots nearest the middle; the garden opens with them centred.
                 var slot = 0;
-                for (var i = 0; i < Mathf.Max(yours.Count, SamDesigns.Length); i++)
+                var first = Spot(0);
+                var bounds = new Rect(first, Vector2.zero);
+                for (var i = 0; i < Mathf.Max(yours.Count, SamPebbles); i++)
                 {
                     if (i < yours.Count)
                     {
-                        var id = yours[i].id;
-                        Place(st, YourDesigns[i % YourDesigns.Length], slot++, "pebble: " + id, () =>
+                        var d = yours[i];
+                        var id = d.id;
+                        // The same pebble as in my garden.
+                        Place(st, GardenPebble(d.design, d.flip, YoursColor), d.design, slot++, "pebble: " + id, () =>
                         {
                             v.Node.Set(SharedSelVar, id);
                             v.Node.Push("19b-your-pebble-in-garden");
-                        });
+                        }, ref bounds);
                     }
-                    if (i < SamDesigns.Length)
-                        Place(st, SamDesigns[i], slot++, "Sam's pebble " + (i + 1), () => v.Node.Push("21-Sam-s-pebble"));
+                    if (i < SamPebbles)
+                        Place(st, GardenPebble(i & 1, i == 2, SamsColor), i & 1, slot++, "Sam's pebble " + (i + 1),
+                            () => v.Node.Push("21-Sam-s-pebble"), ref bounds);
                 }
+                st.Focus = bounds.center;
             }
 
-            static void Place(State st, int design, int slot, string name, Action open)
+            static void Place(State st, VisualElement pebble, int design, int slot, string name, Action open, ref Rect bounds)
             {
-                // Figma's pebble frames imported empty; PebbleFigmaArt draws 19's six, and this one the same way.
-                var pebble = new VisualElement();
-                PebbleFigmaArt.DrawSharedPebble(pebble, design);
+                if (pebble == null) return;
+                var size = Native[design & 1] * PebbleScale;
                 var c = Spot(slot);
+                bounds = Rect.MinMaxRect(Mathf.Min(bounds.xMin, c.x - size.x * 0.5f), Mathf.Min(bounds.yMin, c.y - size.y * 0.5f),
+                    Mathf.Max(bounds.xMax, c.x + size.x * 0.5f), Mathf.Max(bounds.yMax, c.y + size.y * 0.5f));
                 var ps = pebble.style;
-                ps.position = Position.Absolute;
-                ps.left = c.x - PebbleSize.x * 0.5f;
-                ps.top = c.y - PebbleSize.y * 0.5f;
-                ps.width = PebbleSize.x;
-                ps.height = PebbleSize.y;
+                ps.left = c.x - size.x * 0.5f;
+                ps.top = c.y - size.y * 0.5f;
+                ps.width = size.x;
+                ps.height = size.y;
                 pebble.name = name;
                 SetPicking(pebble, true);
                 OnTapOnly(pebble, () => st.Dragged, open);

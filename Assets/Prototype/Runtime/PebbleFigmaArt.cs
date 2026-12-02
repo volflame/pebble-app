@@ -46,12 +46,6 @@ namespace Pebble.Prototype
 
         static readonly SlateGlyphDecorator SlateGlyphs = new SlateGlyphDecorator();
 
-        /// <summary>
-        /// 19's pebble <paramref name="index"/> (0, 2, 4: yours, outlined red; 1, 3, 5: Sam's, blue) drawn into
-        /// <paramref name="e"/>, a 104x90 frame, for the 2D shared garden's own pebbles.
-        /// </summary>
-        public static void DrawSharedPebble(VisualElement e, int index) => GardenPebblesDecorator.DrawPebble(e, index);
-
         // ---------------------------------------------------------------------------------------------------------
         // Slate glyphs
 
@@ -230,9 +224,6 @@ namespace Pebble.Prototype
                 foreach (var s in Specs)
                     if (v.IsMine(s.Path) && v.Get(s.Path) is VisualElement e) Draw(e, s);
             }
-
-            /// <summary>Draws pebble <paramref name="index"/> of the six (Figma's order: yours at 0, 2, 4, Sam's at 1, 3, 5).</summary>
-            public static void DrawPebble(VisualElement e, int index) => Draw(e, Specs[((index % 6) + 6) % 6]);
 
             static void Draw(VisualElement e, Spec spec)
             {

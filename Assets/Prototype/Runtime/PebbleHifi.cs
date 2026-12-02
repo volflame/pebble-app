@@ -15,6 +15,8 @@ namespace Pebble.Prototype
     {
         static readonly Color InkColor = new Color32(0x2B, 0x2A, 0x28, 0xFF);
         static readonly Color Accent = new Color32(0x76, 0xB8, 0xE1, 0xFF);
+        /// <summary>Pick a prompt's ground (Figma 05's picture).</summary>
+        internal static readonly Color PromptBrown = new Color32(0xB0, 0x8D, 0x6B, 0xFF);
 
         public static void Apply(Dictionary<string, Board> boards)
         {
@@ -241,6 +243,14 @@ namespace Pebble.Prototype
             // 2x2 block at the top, and the footer reads "there is no wrong pebble."
             boards["05-pick-a-prompt"].Decorate(new TweakDecorator(true, ZigZagPaths, ZigZag));
             boards["05-pick-a-prompt"].Decorate(new LabelDecorator("no wrong pebble", (n, _) => "there is no wrong pebble."));
+            // Pick a prompt: the fade behind the title is the ground's brown instead of white.
+            int[] promptFade = { 0, 0, 2 };
+            boards["05-pick-a-prompt"].Decorate(new TweakDecorator(true, new[] { promptFade }, v =>
+            {
+                if (!(v.Get(promptFade) is VisualElement fade)) return;
+                fade.name = "prompt fade";
+                fade.style.unityBackgroundImageTintColor = PromptBrown;
+            }));
             // Shared gardens: no inbox; invites go out as a text with a link or code, outside the app.
             foreach (var key in new[] { "16-shared-gardens", "16b-shared-gardens--list" })
             {
@@ -367,8 +377,6 @@ namespace Pebble.Prototype
             ApplyWelcome(boards);
             // Sharing with Sam: real drawings to pick, Sam's pebble in a white box, and a garden you drag around.
             ApplyShared(boards);
-            // The white header bar on every screen with a title row, after the decorators that restyle Figma's top fade.
-            ApplyHeaderBars(boards);
 
             // Last, so it sees the colours every other decorator set: grey text is black everywhere (and small white
             // text on the phone's sky-blue pills and cards), so nothing is hard to read against its background.
@@ -1792,47 +1800,14 @@ namespace Pebble.Prototype
             public void Refresh(BoardView v) { }
         }
 
-        /// <summary>Every screen with a title row gets home's white bar behind its status bar, back arrow and title.</summary>
-        static void ApplyHeaderBars(Dictionary<string, Board> boards)
-        {
-            void Bar(int[] fade, int[] title, IEnumerable<string> keys)
-            {
-                var next = (int[])title.Clone();
-                next[next.Length - 1]++;
-                foreach (var key in keys)
-                    if (boards.TryGetValue(key, out var b)) b.Decorate(new HeaderBarDecorator(fade, title, next));
-            }
-            var flipbooks = new List<string>();
-            foreach (var key in boards.Keys)
-                if (key.StartsWith("06b-", StringComparison.Ordinal) || key.StartsWith("06c-", StringComparison.Ordinal) || key.StartsWith("09r-", StringComparison.Ordinal))
-                    flipbooks.Add(key);
-            Bar(new[] { 0, 0, 0 }, new[] { 0, 0, 3 }, new[]
-            {
-                "02-connect", "13a-past-pebble--cat-loaf", "13ax-toss---cat-loaf", "13b-past-pebble--mountains", "13bx-toss---mountains",
-                "13c-my-garden--pooled", "14-drawing-detail", "14x-toss---today", "16b-shared-gardens--list", "16i-inbox", "17-invite",
-                "17s-link-copied", "19b-your-pebble-in-garden", "21-Sam-s-pebble", "22-slate---timer", "22b-slate-settings--not-connected"
-            });
-            Bar(new[] { 0, 0, 2 }, new[] { 0, 0, 5 }, new[]
-            {
-                "05-pick-a-prompt", "10c-cairn--today", "10d-cairn--1--landed", "12c-cairn--today", "12d-cairn--1--landed", "13-my-garden",
-                "15-cairn", "19-garden-with-Sam"
-            });
-            Bar(new[] { 0, 2, 0 }, new[] { 0, 2, 3 }, new[] { "16-shared-gardens", "20-pick-pebbles-for-Sam--pooled", "20b-pick-pebbles--from-garden" });
-            Bar(new[] { 0, 2, 0 }, new[] { 0, 2, 2 }, new[] { "06-your-pick" });
-            Bar(new[] { 0, 1, 0 }, new[] { 0, 1, 3 }, new[] { "07-prompt-on-slate" });
-            Bar(new[] { 0, 0, 0 }, new[] { 0, 0, 2 }, flipbooks);
-        }
-
         /// <summary>
-        /// The header bar: white from the top of the screen (behind the status bar) to just under the title row, with an
-        /// ink rule along its bottom like the tiles' outlines. Figma's top fade becomes the bar, so it stays behind
-        /// everything that follows it (a garden scrolls under it). What follows the title row moves down to clear the
-        /// rule, and anything on the bar that was drawn for a coloured background (white text, a white pill with a
-        /// pale outline) is recoloured to read on white.
+        /// Home's header bar: white from the top of the screen (behind the status bar) to just under "pebble." and the
+        /// slate pill, with an ink rule along its bottom like the tiles' outlines. Figma's top fade becomes the bar, so
+        /// it stays behind everything; the gap under the title row grows so what follows clears the rule.
         /// </summary>
         sealed class HeaderBarDecorator : IBoardDecorator
         {
-            const float Below = 14f, Rule = 3f, Clearance = 18f, UnderLabel = 10f;
+            const float Below = 14f, Rule = 3f, Clearance = 18f;
             static readonly Color BarColor = Color.white;
             readonly int[] fade, title, gap;
 
@@ -1853,65 +1828,20 @@ namespace Pebble.Prototype
                 }
             }
 
-            static bool Pale(Color c) => c.a > 0.5f && c.r > 0.75f && c.g > 0.75f && c.b > 0.75f;
-
-            /// <summary>True when nothing between <paramref name="e"/> and the title row has a fill of its own (white text on a
-            /// blue pill stays white).</summary>
-            static bool OnBar(VisualElement e, VisualElement root)
-            {
-                for (var p = e; p != null && p != root; p = p.hierarchy.parent)
-                    if (p.style.backgroundColor.keyword == StyleKeyword.Undefined && p.style.backgroundColor.value.a > 0.05f) return false;
-                return true;
-            }
-
-            /// <summary>Recolours what sits on the bar so it reads on white.</summary>
-            static void OnWhite(VisualElement root)
-            {
-                root.Query<VisualElement>().ForEach(e =>
-                {
-                    var s = e.style;
-                    if (e is TextElement && s.color.keyword == StyleKeyword.Undefined && Pale(s.color.value) && OnBar(e, root)) s.color = InkColor;
-                    if (s.backgroundColor.keyword == StyleKeyword.Undefined && Pale(s.backgroundColor.value) && e != root)
-                    {
-                        // A white pill or button: an ink outline instead of a pale one (or none).
-                        var w = Mathf.Max(2f, s.borderTopWidth.value);
-                        s.borderTopWidth = w;
-                        s.borderBottomWidth = w;
-                        s.borderLeftWidth = w;
-                        s.borderRightWidth = w;
-                        s.borderTopColor = InkColor;
-                        s.borderBottomColor = InkColor;
-                        s.borderLeftColor = InkColor;
-                        s.borderRightColor = InkColor;
-                    }
-                });
-            }
-
             public void Attach(BoardView v)
             {
                 if (!v.IsPhone || !(v.Get(fade) is VisualElement bar) || !(v.Get(title) is VisualElement row)) return;
-                bar.name = "header bar";
-                bar.style.display = DisplayStyle.Flex;
+                if (row.Q<Label>()?.text != "pebble.")
+                {
+                    Debug.LogWarning($"[pebble] hi-fi: {v.Board.Key} has no 'pebble.' title row at {string.Join(",", title)}.");
+                    return;
+                }
                 bar.style.backgroundImage = StyleKeyword.None;
                 bar.style.backgroundColor = BarColor;
                 bar.style.borderBottomWidth = Rule;
                 bar.style.borderBottomColor = InkColor;
-                // The status row between them sits on the bar too: no fill of its own (06's was a pale-blue band).
-                var parent = bar.hierarchy.parent;
-                if (parent != null && row.hierarchy.parent == parent)
-                    for (int i = parent.hierarchy.IndexOf(bar) + 1, end = parent.hierarchy.IndexOf(row); i < end; i++)
-                        parent.hierarchy[i].style.backgroundColor = Color.clear;
-                OnWhite(row);
-                if (v.Get(gap) is VisualElement g && g.style.position.value != Position.Absolute)
-                {
-                    var want = Below + Rule + Clearance;
-                    if (g is TextElement || g.childCount > 0)
-                        g.style.marginTop = Below + Rule + UnderLabel;
-                    else if (g.style.flexGrow.value > 0f)
-                        g.style.minHeight = want;
-                    else if (g.style.height.keyword != StyleKeyword.Undefined || g.style.height.value.value < want)
-                        g.style.height = want;
-                }
+                if (v.Get(gap) is VisualElement g && g.childCount == 0 && !(g is TextElement))
+                    g.style.height = Below + Rule + Clearance;
                 row.RegisterCallback<GeometryChangedEvent>(_ =>
                 {
                     var h = row.layout.yMax + Below + Rule;
@@ -2651,7 +2581,7 @@ namespace Pebble.Prototype
         /// Figma's one-screen picture if it's missing) that you drag around in both directions, the pebbles moving with it.
         /// Each drawing kept is a pebble (one of Figma's two, picked at random per drawing). Pebbles take spots on a
         /// staggered grid over clear sand (never on the picture's rocks or their shadows), filled from the middle of the
-        /// garden outwards. It opens on the newest pebble (the middle while it's empty). A pebble opens its drawing.
+        /// garden outwards. It opens with its pebbles centred on the screen (the middle while it's empty). A pebble opens its drawing.
         /// </summary>
         sealed class GardenDecorator : IBoardDecorator
         {
@@ -2684,7 +2614,7 @@ namespace Pebble.Prototype
                 public Label Hint;
                 public string HintText, Sig;
                 public bool Dragged;
-                /// <summary>Where the garden opens (the newest pebble, the one pointed out, or the middle), in garden points.</summary>
+                /// <summary>Where the garden opens (the middle of its pebbles, the one pointed out, or the middle), in garden points.</summary>
                 public Vector2 Focus;
             }
 
@@ -2728,7 +2658,7 @@ namespace Pebble.Prototype
             }
 
             /// <summary>
-            /// The pebble spots: a staggered grid over the garden, minus spots on the picture's rocks or shadows (anything
+            /// The pebble spots: a staggered grid over the garden, centred on its middle, minus spots on the picture's rocks or shadows (anything
             /// clearly darker than the sand, from a small copy of the picture), nearest the middle first.
             /// </summary>
             static List<Vector2> Spots()
@@ -2762,16 +2692,22 @@ namespace Pebble.Prototype
                     for (var i = 0; i < px.Length; i++) dark[i] = lum[i] < sand - 0.12f;
                 }
                 var list = new List<Vector2>();
-                for (var row = 0; Top + row * StepY <= world.y - Bottom; row++)
+                // The grid is laid out from the middle of the garden, so the pebbles fill it evenly to both sides.
+                var mid = world * 0.5f;
+                var rowsUp = Mathf.FloorToInt((mid.y - Top) / StepY);
+                var cols = Mathf.CeilToInt(mid.x / StepX) + 1;
+                for (var row = -rowsUp; mid.y + row * StepY <= world.y - Bottom; row++)
                 {
-                    var y = Top + row * StepY;
-                    for (var x = Side + (row % 2 == 1 ? StepX * 0.5f : 0f); x <= world.x - Side; x += StepX)
+                    var y = mid.y + row * StepY;
+                    var shift = (row & 1) != 0 ? StepX * 0.5f : 0f;
+                    for (var k = -cols; k <= cols; k++)
                     {
+                        var x = mid.x + shift + k * StepX;
+                        if (x < Side || x > world.x - Side) continue;
                         var c = new Vector2(x, y);
                         if (dark == null || !Busy(dark, sw, sh, c)) list.Add(c);
                     }
                 }
-                var mid = world * 0.5f;
                 list.Sort((a, b) =>
                 {
                     var byDistance = (a - mid).sqrMagnitude.CompareTo((b - mid).sqrMagnitude);
@@ -2868,13 +2804,26 @@ namespace Pebble.Prototype
             }
 
             /// <summary>Scroll so that garden point <paramref name="p"/> is in the middle of the screen (or as near as the edges allow).</summary>
-            static void ScrollTo(State st, Vector2 p) =>
-                st.Scroll.schedule.Execute(() =>
+            /// <remarks>Waits for the garden's layout, and tries again while the scroll view hasn't taken the offset yet
+            /// (it clamps to its scrollers' range, which can lag a frame behind the layout).</remarks>
+            static void ScrollTo(State st, Vector2 p)
+            {
+                var tries = 0;
+                void Go()
                 {
                     var view = st.Scroll.contentViewport.layout.size;
-                    var max = Vector2.Max(Vector2.zero, st.Scroll.contentContainer.layout.size - view);
-                    st.Scroll.scrollOffset = new Vector2(Mathf.Clamp(p.x - view.x * 0.5f, 0f, max.x), Mathf.Clamp(p.y - view.y * 0.5f, 0f, max.y));
-                });
+                    var content = st.Scroll.contentContainer.layout.size;
+                    if (view.x > 1f && view.y > 1f && content.x > 1f && content.y > 1f)
+                    {
+                        var max = Vector2.Max(Vector2.zero, content - view);
+                        var want = new Vector2(Mathf.Clamp(p.x - view.x * 0.5f, 0f, max.x), Mathf.Clamp(p.y - view.y * 0.5f, 0f, max.y));
+                        st.Scroll.scrollOffset = want;
+                        if ((st.Scroll.scrollOffset - want).sqrMagnitude < 1f) return;
+                    }
+                    if (++tries < 60) st.Scroll.schedule.Execute(Go).ExecuteLater(16);
+                }
+                st.Scroll.schedule.Execute(Go);
+            }
 
             /// <summary>A soft, pulsing halo behind the pebble just added, and a "just added" tag above it.</summary>
             static void PointOut(VisualElement ground, Rect r)
@@ -2970,6 +2919,8 @@ namespace Pebble.Prototype
                 st.Ground.Add(st.Backdrop);
                 st.Focus = WorldSize(WorldArt()) * 0.5f;
                 var pointed = false;
+                var bounds = Rect.zero;
+                var any = false;
                 for (var i = 0; i < garden.Count; i++)
                 {
                     var d = garden[i];
@@ -2986,14 +2937,16 @@ namespace Pebble.Prototype
                     ps.width = r.width;
                     ps.height = r.height;
                     if (d.flip) ps.scale = new Scale(new Vector2(-1f, 1f));
-                    // Opens on the newest pebble, or on the one pointed out as just added.
+                    // Opens with the pebbles centred on the screen, or on the one pointed out as just added.
+                    bounds = !any ? r : Rect.MinMaxRect(Mathf.Min(bounds.xMin, r.xMin), Mathf.Min(bounds.yMin, r.yMin),
+                        Mathf.Max(bounds.xMax, r.xMax), Mathf.Max(bounds.yMax, r.yMax));
+                    any = true;
                     if (d.id == pointOut)
                     {
                         PointOut(st.Ground, r);
                         st.Focus = c;
                         pointed = true;
                     }
-                    else if (!pointed && i == garden.Count - 1) st.Focus = c;
                     pebble.name = "pebble: " + d.id;
                     SetPicking(pebble, true);
                     var id = d.id;
@@ -3004,6 +2957,7 @@ namespace Pebble.Prototype
                     });
                     st.Ground.Add(pebble);
                 }
+                if (!pointed && any) st.Focus = bounds.center;
                 if (!first && pointed) ScrollTo(st, st.Focus);
             }
         }

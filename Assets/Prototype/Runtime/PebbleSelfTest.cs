@@ -308,6 +308,10 @@ namespace Pebble.Prototype
                 Check(zigZag && pickCells[3].worldBound.yMax > pickScreen.yMin + pickScreen.height * 0.8f,
                     "pick a prompt's pebbles zig-zag down the screen, each still tappable");
                 Check(FindLabel(phone, l => l.text == "there is no wrong pebble.") != null, "pick a prompt says 'there is no wrong pebble.'");
+                var promptFade = FindNamed(phone, "prompt fade");
+                var tint = promptFade?.resolvedStyle.unityBackgroundImageTintColor ?? Color.white;
+                Check(promptFade != null && Mathf.Abs(tint.r - PebbleHifi.PromptBrown.r) < 0.02f && Mathf.Abs(tint.b - PebbleHifi.PromptBrown.b) < 0.02f,
+                    $"pick a prompt's top fade is brown, not white ({tint})");
                 yield return Shot("pick-a-prompt");
             }
             Tap(phone, "btn: pebble 3", Check);
@@ -626,20 +630,25 @@ namespace Pebble.Prototype
                 var apart = true;
                 for (var i = 0; i < bySlot.Count; i++)
                 {
-                    if (i > 0 && (bySlot[i] - mid).magnitude + 1f < (bySlot[i - 1] - mid).magnitude) outward = false;
+                    // Spots the same distance out tie; layout snaps to device pixels, so allow a few points.
+                    if (i > 0 && (bySlot[i] - mid).magnitude + 3f < (bySlot[i - 1] - mid).magnitude) outward = false;
                     for (var j = i + 1; j < bySlot.Count; j++)
                         if ((bySlot[i] - bySlot[j]).magnitude < 120f) apart = false;
                 }
-                Check(outward && apart, "pebbles take spots from the middle of the garden outwards, never on top of each other");
+                Check(outward && apart, $"pebbles take spots from the middle of the garden outwards, never on top of each other (outward {outward}, apart {apart})");
             }
             VisualElement newest = null;
             if (phone.Garden.Count > 0) pebbleEls.TryGetValue(phone.Garden[phone.Garden.Count - 1].id, out newest);
-            Check(ground != null && newest != null && ground.contentViewport.worldBound.Contains(newest.worldBound.center), "the garden opens on the newest pebble");
             {
-                var bar = FindNamed(phone, "header bar");
-                var parent = bar?.hierarchy.parent;
-                Check(bar != null && ground != null && parent == ground.hierarchy.parent && parent.hierarchy.IndexOf(bar) > parent.hierarchy.IndexOf(ground),
-                    "my garden scrolls under the white header bar");
+                var all = pebbleEls.Values.ToList();
+                var box = all.Count == 0 ? Rect.zero : Rect.MinMaxRect(all.Min(e => e.worldBound.xMin), all.Min(e => e.worldBound.yMin),
+                    all.Max(e => e.worldBound.xMax), all.Max(e => e.worldBound.yMax));
+                var off = ground != null ? box.center - ground.contentViewport.worldBound.center : Vector2.one * 999f;
+                Check(ground != null && all.Count > 0 && Mathf.Abs(off.x) < 6f && Mathf.Abs(off.y) < 6f,
+                    $"the garden opens with its pebbles centred on the screen ({off.x:0}, {off.y:0} px off)");
+                var left = all.Count(e => e.worldBound.center.x < box.center.x - 1f);
+                var right = all.Count(e => e.worldBound.center.x > box.center.x + 1f);
+                Check(Mathf.Abs(left - right) <= 3, $"the pebbles spread evenly to both sides ({left} left, {right} right)");
             }
             yield return Shot("garden-grown");
             var backdrop = FindNamed(phone, "garden backdrop");
@@ -717,11 +726,6 @@ namespace Pebble.Prototype
                 var three = FindLabel(phone, l => l.text == "3 min")?.parent;
                 Check(three != null && three.childCount > 1 && three[0].resolvedStyle.display == DisplayStyle.None,
                     "3 min's knob is drawn like 5 and 10 min's (no second ring inside it)");
-                var bar = FindNamed(phone, "header bar");
-                var title = FindLabel(phone, l => l.text == "settings");
-                Check(bar != null && title != null && IsWhite(bar.resolvedStyle.backgroundColor) && bar.resolvedStyle.borderBottomWidth >= 2.5f
-                      && bar.worldBound.Contains(title.worldBound.center),
-                    $"settings has the white header bar behind its title, like home ({bar?.resolvedStyle.backgroundColor}, {bar?.worldBound}, {title?.worldBound})");
             }
             var timerTitle = FindLabel(phone, l => l.text == "drawing timer");
             Check(timerTitle != null && timerTitle.resolvedStyle.color.r < 0.3f, "settings' section titles are black");
@@ -1008,9 +1012,8 @@ namespace Pebble.Prototype
                       && line.worldBound.yMax <= invite.worldBound.yMin && invite.worldBound.yMin - line.worldBound.yMax < 40f
                       && intro.resolvedStyle.color.r < 0.25f && line.resolvedStyle.color.r < 0.25f,
                     "shared gardens sits on the pond garden, black text, 'no shared gardens' just above 'invite someone'");
-                Check(invite != null && invite.resolvedStyle.borderTopWidth >= 2.5f && IsWhite(invite.resolvedStyle.borderTopColor)
-                      && FindNamed(phone, "header bar") != null,
-                    $"'invite someone' has a white outline on the green, under a white header bar ({invite?.resolvedStyle.borderTopWidth}, {invite?.resolvedStyle.borderTopColor})");
+                Check(invite != null && invite.style.borderTopWidth.value >= 3f && IsWhite(invite.resolvedStyle.borderTopColor),
+                    $"'invite someone' has a white outline on the green ({invite?.resolvedStyle.borderTopWidth}, {invite?.resolvedStyle.borderTopColor})");
                 yield return Shot("shared-gardens");
             }
             Tap(phone, "btn: invite someone", Check);
@@ -1063,6 +1066,19 @@ namespace Pebble.Prototype
                       && shared.contentContainer.layout.height > shared.contentViewport.layout.height + 100f
                       && shared.contentViewport.worldBound.Contains(mine.worldBound.center),
                     "the garden with Sam is bigger than the screen, with your shared drawing's pebble in view and Sam's three");
+                Check(FindLabel(phone, l => l.text.StartsWith("tap a pebble")) == null, "the garden with Sam has no 'tap a pebble to pick it up' hint");
+                {
+                    var all = new List<VisualElement>();
+                    shared?.Query<VisualElement>().ForEach(e =>
+                    {
+                        if (e.name != null && (e.name.StartsWith("pebble: ") || e.name.StartsWith("Sam's pebble"))) all.Add(e);
+                    });
+                    var around = all.Count == 0 ? Rect.zero : Rect.MinMaxRect(all.Min(e => e.worldBound.xMin), all.Min(e => e.worldBound.yMin),
+                        all.Max(e => e.worldBound.xMax), all.Max(e => e.worldBound.yMax));
+                    var off = shared != null ? around.center - shared.contentViewport.worldBound.center : Vector2.one * 999f;
+                    Check(all.Count == 4 && Mathf.Abs(off.x) < 6f && Mathf.Abs(off.y) < 6f,
+                        $"the garden with Sam opens with its pebbles centred on the screen ({all.Count} pebbles, {off.x:0}, {off.y:0} px off)");
+                }
                 yield return Shot("shared-garden");
                 if (shared != null && mine != null)
                 {
@@ -1079,7 +1095,7 @@ namespace Pebble.Prototype
                 yield return Until(() => phone.Board == "21-Sam-s-pebble", 3f);
                 yield return Wait(0.5f);
                 var box = FindNamed(phone, "sam drawing window")?.parent;
-                Check(box != null && IsWhite(box.resolvedStyle.backgroundColor) && box.resolvedStyle.borderTopWidth >= 1f
+                Check(box != null && IsWhite(box.resolvedStyle.backgroundColor) && box.style.borderTopWidth.value >= 2f
                       && HasPicture(FindNamed(phone, "sam drawing"))
                       && FindLabel(phone, l => l.text.StartsWith("only the two of you")) == null && FindLabel(phone, l => l.text == "S") != null,
                     $"Sam's pebble: the drawing in a white box, Sam's 'S', no 'only the two of you…' ({box != null}, {box?.resolvedStyle.backgroundColor}, {box?.resolvedStyle.borderTopWidth}, {HasPicture(FindNamed(phone, "sam drawing"))}, {FindLabel(phone, l => l.text.StartsWith("only the two of you")) == null}, {FindLabel(phone, l => l.text == "S") != null})");
@@ -1130,14 +1146,25 @@ namespace Pebble.Prototype
             phone.Command("jump 19-garden-with-Sam");
             yield return Until(() => phone.Board == "19-garden-with-Sam", 3f);
             yield return Wait(0.4f);
-            var drawn = 0;
-            phone.Views[0].Current?.Layer.Query<VisualElement>(className: PebbleFigmaArt.ArtClass).ForEach(e =>
             {
-                if (e.resolvedStyle.display != DisplayStyle.None && e.resolvedStyle.visibility == Visibility.Visible && e.worldBound.width > 20f) drawn++;
-            });
-            var sharedIds = (phone.S("shared_ids") ?? string.Empty).Split(',');
-            var expected = 2 + 3 + phone.Garden.Count(g => sharedIds.Contains(g.id));
-            Check(drawn == expected, $"19 draws the legend's two swatches, Sam's three pebbles and one per drawing shared ({drawn} of {expected})");
+                // My garden's pebbles, outlined in the legend's colours (red yours, blue Sam's), and the legend to match.
+                var sharedIds = (phone.S("shared_ids") ?? string.Empty).Split(',');
+                var expected = 3 + phone.Garden.Count(g => sharedIds.Contains(g.id));
+                var placed = new List<VisualElement>();
+                phone.Views[0].Current?.Layer.Query<VisualElement>().ForEach(e =>
+                {
+                    if (e.name != null && (e.name.StartsWith("pebble: ") || e.name.StartsWith("Sam's pebble"))) placed.Add(e);
+                });
+                Color Outline(VisualElement e) => e != null && e.childCount > 2 ? e[2].resolvedStyle.unityBackgroundImageTintColor : Color.clear;
+                bool Red(Color c) => c.r > 0.9f && c.g < 0.1f && c.b < 0.1f;
+                bool Blue(Color c) => c.b > 0.7f && c.r < 0.3f && c.g < 0.1f;
+                var outlined = placed.All(e => e.name.StartsWith("Sam's") ? Blue(Outline(e)) : Red(Outline(e)));
+                var legendYours = FindNamed(phone, "legend: yours");
+                var legendSams = FindNamed(phone, "legend: Sam's");
+                Check(placed.Count == expected && outlined && legendYours != null && legendSams != null
+                      && Red(Outline(legendYours.childCount > 0 ? legendYours[0] : null)) && Blue(Outline(legendSams.childCount > 0 ? legendSams[0] : null)),
+                    $"19's pebbles are my garden's, outlined red (yours) or blue (Sam's), like the legend ({placed.Count} of {expected})");
+            }
             yield return Shot("garden-with-sam");
             phone.Command("jump 12-skipped");
             yield return Until(() => phone.Board == "12-skipped", 3f);
