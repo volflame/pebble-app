@@ -34,6 +34,8 @@ namespace Pebble.Prototype
         public bool TimerOn { get; private set; }
         /// <summary>Current ink on this device (not shared).</summary>
         public Color Ink = new Color32(0x2B, 0x2A, 0x28, 0xFF);
+        /// <summary>Current drawing tool on this device (<see cref="DrawTool"/>; not shared).</summary>
+        public int Tool;
         /// <summary>Pauses Figma's "after delay" auto-advances (tap audit).</summary>
         public bool HoldAfter;
 
@@ -759,8 +761,8 @@ namespace Pebble.Prototype
         void RunTap(Board b, int index)
         {
             var tap = b.Taps[index];
-            tapTransition = tap.Name != null && tap.Name.IndexOf("back", StringComparison.OrdinalIgnoreCase) >= 0
-                ? ScreenTransition.Back : ScreenTransition.Push;
+            tapTransition = tap.Transition ?? (tap.Name != null && tap.Name.IndexOf("back", StringComparison.OrdinalIgnoreCase) >= 0
+                ? ScreenTransition.Back : ScreenTransition.Push);
             try { Run(tap.Run); }
             finally { tapTransition = ScreenTransition.Fade; }
         }

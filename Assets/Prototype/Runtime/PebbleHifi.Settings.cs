@@ -29,8 +29,10 @@ namespace Pebble.Prototype
         static readonly SettingsTime[] SettingsTimes =
         {
             new SettingsTime { Tap = "btn: nudge time", Edit = "nudge", Title = "daily nudge", Hour = "nudge_hour", Minute = "nudge_minute", DefaultHour = PebbleNudge.DefaultHour },
-            new SettingsTime { Tap = "btn: quiet hours from", Edit = "quiet_from", Title = "quiet hours start", Hour = "quiet_from", Minute = "quiet_from_minute", DefaultHour = PebbleNudge.DefaultQuietFrom },
-            new SettingsTime { Tap = "btn: quiet hours to", Edit = "quiet_to", Title = "quiet hours end", Hour = "quiet_to", Minute = "quiet_to_minute", DefaultHour = PebbleNudge.DefaultQuietTo },
+            new SettingsTime { Tap = "btn: quiet hours from", Edit = "quiet_from", Title = "sleep starts", Hour = "quiet_from", Minute = "quiet_from_minute", DefaultHour = PebbleNudge.DefaultQuietFrom },
+            new SettingsTime { Tap = "btn: quiet hours to", Edit = "quiet_to", Title = "sleep ends", Hour = "quiet_to", Minute = "quiet_to_minute", DefaultHour = PebbleNudge.DefaultQuietTo },
+            new SettingsTime { Tap = "btn: work hours from", Edit = "work_from", Title = "work starts", Hour = "work_from", Minute = "work_from_minute", DefaultHour = PebbleNudge.DefaultWorkFrom },
+            new SettingsTime { Tap = "btn: work hours to", Edit = "work_to", Title = "work ends", Hour = "work_to", Minute = "work_to_minute", DefaultHour = PebbleNudge.DefaultWorkTo },
         };
 
         static void ApplySettings(Dictionary<string, Board> boards)
@@ -125,10 +127,16 @@ namespace Pebble.Prototype
                 st.NudgeBox.style.paddingTop = 0f;
                 st.NudgeBox.style.paddingBottom = 0f;
                 st.NudgeBox.Add(TimeRow(st, "remind me at", SettingsTimes[0], "tap the time to edit"));
+                // Two quiet ranges, every day: sleep and work.
                 st.QuietBox = Box(quietRow);
+                st.QuietBox.Add(RangeTitle("sleep", true));
                 st.QuietBox.Add(TimeRow(st, "from", SettingsTimes[1]));
                 st.QuietBox.Add(Divider());
                 st.QuietBox.Add(TimeRow(st, "to", SettingsTimes[2]));
+                st.QuietBox.Add(RangeTitle("work", false));
+                st.QuietBox.Add(TimeRow(st, "from", SettingsTimes[3]));
+                st.QuietBox.Add(Divider());
+                st.QuietBox.Add(TimeRow(st, "to", SettingsTimes[4]));
                 st.QuietBox.Add(Hint("tap a time to edit"));
 
                 Sheet(v, st, page);
@@ -247,6 +255,15 @@ namespace Pebble.Prototype
                 st.Rows[time.Edit] = row;
                 st.Values[time.Edit] = value;
                 return row;
+            }
+
+            /// <summary>"sleep" / "work" over each quiet range.</summary>
+            static Label RangeTitle(string text, bool first)
+            {
+                var l = Text(text, 19f, true);
+                l.style.marginTop = first ? 8f : 18f;
+                l.style.marginBottom = 0f;
+                return l;
             }
 
             static Label Hint(string text)

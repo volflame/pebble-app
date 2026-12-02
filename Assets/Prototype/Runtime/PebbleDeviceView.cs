@@ -428,11 +428,20 @@ namespace Pebble.Prototype
             Screen.schedule.Execute(() => previous.RemoveFromHierarchy()).ExecuteLater((long)(fade * 1000f) + 60);
         }
 
-        /// <summary>The new screen slides in from the right (left when going back) and pushes the old one out.</summary>
+        /// <summary>
+        /// Everything moves on the right-hand side: a new screen slides in from the right over the old one; going back,
+        /// the current screen slides out to the right and uncovers the one underneath.
+        /// </summary>
         void Push(VisualElement from, VisualElement to, bool back, float seconds)
         {
-            var w = Size.x * (back ? -1f : 1f);
-            to.style.translate = new Translate(w, 0f);
+            var w = Size.x;
+            if (back)
+            {
+                // Going back: the screen you're leaving slides out to the right, uncovering the one underneath.
+                from.BringToFront();
+                FrontChrome();
+            }
+            else to.style.translate = new Translate(w, 0f);
             foreach (var e in new[] { from, to })
             {
                 e.style.transitionProperty = new List<StylePropertyName> { new StylePropertyName("translate") };
@@ -445,6 +454,11 @@ namespace Pebble.Prototype
                 to.UnregisterCallback(start);
                 to.schedule.Execute(() =>
                 {
+                    if (back)
+                    {
+                        from.style.translate = new Translate(w, 0f);
+                        return;
+                    }
                     to.style.translate = new Translate(0f, 0f);
                     from.style.translate = new Translate(-w, 0f);
                 });

@@ -34,10 +34,16 @@ namespace Pebble.Prototype
             }
             var phone = player.Nodes[0];
             var slate = player.Nodes[1];
+            int WelcomeStep() => int.TryParse(phone.S("welcome_step"), out var step) ? step : 0;
 
             for (var t = 0f; t < 6f && !slate.Connected; t += Time.unscaledDeltaTime) yield return null;
             Check(slate.Connected && phone.Connected, "slate connects to the phone over TCP");
             Check(phone.S("days") == "0", $"milestones start from 0 when the app opens ({phone.S("days")})");
+            Check(PebbleNudge.FireTime(10 * 60, true, (22 * 60, 8 * 60), (9 * 60, 17 * 60)) == 17 * 60
+                  && PebbleNudge.FireTime(23 * 60, true, (22 * 60, 8 * 60), (8 * 60, 17 * 60)) == 17 * 60
+                  && PebbleNudge.FireTime(19 * 60, true, (22 * 60, 8 * 60), (9 * 60, 17 * 60)) == 19 * 60
+                  && PebbleNudge.FireTime(10 * 60, false, (22 * 60, 8 * 60), (9 * 60, 17 * 60)) == 10 * 60,
+                "a nudge in work hours waits for work to end; one that leaves sleep straight into work waits for both");
             Check(PebbleNudge.FireHour(19, true, 22, 8) == 19 && PebbleNudge.FireHour(23, true, 22, 8) == 8 && PebbleNudge.FireHour(2, true, 22, 8) == 8
                   && PebbleNudge.FireHour(23, false, 22, 8) == 23 && PebbleNudge.FireHour(13, true, 12, 14) == 14 && PebbleNudge.FireHour(22, true, 22, 22) == 22
                   && PebbleNudge.Clock(0) == "12am" && PebbleNudge.Clock(12) == "12pm" && PebbleNudge.Clock(19) == "7pm"
@@ -70,6 +76,12 @@ namespace Pebble.Prototype
             var savedOldDays = PlayerPrefs.HasKey(PebbleNode.OldDaysKey) ? PlayerPrefs.GetString(PebbleNode.OldDaysKey) : null;
             var savedGarden = System.IO.File.Exists(PebbleNode.GardenPath) ? System.IO.File.ReadAllText(PebbleNode.GardenPath) : null;
             var savedSlates = PlayerPrefs.HasKey(PebbleNode.MySlatesKey) ? PlayerPrefs.GetString(PebbleNode.MySlatesKey) : null;
+            var savedWelcomed = PlayerPrefs.HasKey(PebbleHifi.WelcomedKey) ? PlayerPrefs.GetInt(PebbleHifi.WelcomedKey) : (int?)null;
+            var savedNudgePrefs = new Dictionary<string, string>();
+            foreach (var k in PebbleNudge.SavedKeys)
+                savedNudgePrefs[k] = PlayerPrefs.HasKey("pebble.settings." + k) ? PlayerPrefs.GetString("pebble.settings." + k) : null;
+            // First time: the tutorial shows over home after the welcome screen.
+            PlayerPrefs.DeleteKey(PebbleHifi.WelcomedKey);
             phone.Command("restart");
             phone.Command("day clear");
             phone.Command("slates forget");
@@ -78,10 +90,83 @@ namespace Pebble.Prototype
             yield return Wait(0.6f);
             Check(slate.Board == "00-loading" && slate.B("short_timers"), "restart and variables reach the slate");
 
+            // The welcome screen: a tap on the phone ripples across it, then goes on (after the ripple) with a fade.
+            {
+                var welcomeScreen = phone.Views[0].Current?.Layer;
+                var phonePart = welcomeScreen?.Q("welcome ripple")?.parent;
+                Check(phonePart != null, "the welcome screen has its ripple layer");
+                if (phonePart != null)
+                {
+                    var c = phonePart.worldBound.center;
+                    Pointer(phonePart, EventType.MouseDown, c);
+                    Pointer(phonePart, EventType.MouseUp, c);
+                    using (var click = ClickEvent.GetPooled())
+                    {
+                        click.target = phonePart;
+                        phonePart.SendEvent(click);
+                    }
+                    yield return Wait(0.3f);
+                    Check(phone.Board == "00-loading", "a tap on the welcome screen ripples first, staying put for a moment");
+                    yield return Shot("welcome-ripple");
+                    yield return Until(() => phone.Board != "00-loading", 2f);
+                    Check(phone.Board == "01-home--not-connected" && WelcomeStep() == 1,
+                        $"then it goes on, to home with the first-time tutorial ({phone.Board}, step {WelcomeStep()})");
+                }
+            }
+
+            // The first-time tutorial: welcome, slate, daily nudge and quiet hours, a first milestone, done.
+            {
+                yield return Wait(0.5f);
+                var tour = FindNamed(phone, "welcome");
+                Check(tour != null && tour.resolvedStyle.display == DisplayStyle.Flex && FindLabel(phone, l => l.text == "welcome to pebble.") != null
+                      && Pickable(phone, Element(phone, "welcome: next")), "the first time, a tutorial opens over home: 'welcome to pebble.'");
+                yield return Shot("welcome-1");
+                Tap(phone, "welcome: next", Check);
+                yield return Wait(0.3f);
+                Check(WelcomeStep() == 2 && FindLabel(phone, l => l.text == "set up your slate") != null && FindLabel(phone, l => l.text == "connect my slate") != null,
+                    "step 2 sets up the slate");
+                yield return Shot("welcome-2");
+                Tap(phone, "welcome: later", Check);
+                yield return Wait(0.3f);
+                Check(WelcomeStep() == 3 && FindLabel(phone, l => l.text == "a daily nudge") != null, "'later' skips to the daily nudge");
+                var nudgeWasOff = phone.B("nudge_off");
+                if (nudgeWasOff) Tap(phone, "welcome: nudge switch", Check);
+                yield return Wait(0.2f);
+                var before = PebbleNudge.NudgeHour(phone) * 60 + PebbleNudge.MinuteOf(phone, "nudge_minute");
+                Tap(phone, "welcome: nudge later", Check);
+                if (phone.B("quiet_hours_off")) Tap(phone, "welcome: quiet switch", Check);
+                yield return Wait(0.3f);
+                var after = PebbleNudge.NudgeHour(phone) * 60 + PebbleNudge.MinuteOf(phone, "nudge_minute");
+                Check(!phone.B("nudge_off") && after == (before + 30) % 1440 && PlayerPrefs.GetString("pebble.settings.nudge_off") == "0"
+                      && FindLabel(phone, l => l.text == PebbleNudge.Clock(after / 60, after % 60)) != null,
+                    $"step 3 turns the nudge on and moves its time by half hours, saved ({PebbleNudge.Clock(after / 60, after % 60)})");
+                Check(!phone.B("quiet_hours_off") && FindLabel(phone, l => l.text.StartsWith("sleep ")) != null, "and turns on quiet hours (sleep and work)");
+                yield return Shot("welcome-3");
+                Tap(phone, "welcome: next", Check);
+                yield return Wait(0.3f);
+                Tap(phone, "welcome: goal 2", Check);
+                yield return Wait(0.3f);
+                Check(WelcomeStep() == 4 && phone.S("milestone_goal") == "10" && FindLabel(phone, l => l.text == "your first milestone") != null,
+                    "step 4 picks a first milestone (10)");
+                yield return Shot("welcome-4");
+                Tap(phone, "welcome: next", Check);
+                yield return Wait(0.3f);
+                Check(WelcomeStep() == 5 && FindLabel(phone, l => l.text == "you're all set") != null, "step 5: all set");
+                yield return Shot("welcome-5");
+                Tap(phone, "welcome: next", Check);
+                yield return Wait(0.4f);
+                Check(WelcomeStep() == 0 && PlayerPrefs.GetInt(PebbleHifi.WelcomedKey, 0) == 1 && FindNamed(phone, "welcome") == null
+                      && phone.Board == "01-home--not-connected", "'done' closes it for good (no slate yet, so it stays home)");
+                phone.Set("milestone_goal", string.Empty);
+            }
+            phone.Command("jump 00-loading");
+            yield return Until(() => phone.Board == "00-loading" && slate.Board == "00-loading", 3f);
+
             // The slate's taps go to the phone, which owns the flow.
             Tap(slate, "tap anywhere", Check);
             yield return Until(() => phone.Board == "01-home--not-connected" && slate.Board == phone.Board, 3f);
-            Check(phone.Board == "01-home--not-connected" && slate.Board == phone.Board, "slate tap navigates both devices (00 -> 01)");
+            Check(phone.Board == "01-home--not-connected" && slate.Board == phone.Board && WelcomeStep() == 0,
+                "slate tap navigates both devices (00 -> 01); the tutorial doesn't come back");
             yield return Wait(0.3f);
             var pick = Element(phone, "tile: pick a prompt");
             var garden = Element(phone, "tile: my garden");
@@ -209,8 +294,15 @@ namespace Pebble.Prototype
             Check(phone.Board == "05-pick-a-prompt", "the back arrow on 'nice pick.' returns to pick a prompt");
             yield return null;
             yield return null;
-            var pushBack = phone.Views[0].Current?.Layer.resolvedStyle.translate.x ?? 0f;
-            Check(pushBack < -1f, $"going back pushes the screen in from the left ({pushBack:0} px)");
+            {
+                var screen = phone.Views[0].Screen;
+                var back = phone.Views[0].Current?.Layer;
+                var leaving = screen.Children().FirstOrDefault(c => c != back && c.ClassListContains("pebble-board"));
+                var under = back == null ? 1f : Mathf.Abs(back.resolvedStyle.translate.x);
+                var outX = leaving?.resolvedStyle.translate.x ?? 0f;
+                Check(back != null && leaving != null && under < 0.5f && outX > 1f && screen.IndexOf(leaving) > screen.IndexOf(back),
+                    $"going back slides the screen out to the right over the one underneath (out {outX:0} px, underneath {under:0} px)");
+            }
             yield return Wait(0.4f);
             Tap(phone, "btn: pebble 3", Check);
             yield return Wait(0.8f);
@@ -285,6 +377,46 @@ namespace Pebble.Prototype
                 yield return Wait(0.5f);
                 Check(phone.Strokes.Count == 5 && phone.Strokes[4].points.Count >= 10,
                     $"a drag on the slate canvas becomes a stroke on the phone ({phone.Strokes.Count} strokes)");
+            }
+            // Tools beside undo and redo: pencil, eraser and paint bucket.
+            {
+                var pencilTool = FindNamed(slate, "slate: tool pencil");
+                var eraserTool = FindNamed(slate, "slate: tool eraser");
+                var fillTool = FindNamed(slate, "slate: tool fill");
+                Check(pencilTool != null && eraserTool != null && fillTool != null && slate.Tool == DrawTool.Pencil && Pickable(slate, fillTool),
+                    "the slate has pencil, eraser and fill tools; the pencil is in use");
+                if (canvas != null && pencilTool != null && eraserTool != null && fillTool != null)
+                {
+                    var r = canvas.worldBound;
+                    Vector2 At(float x, float y) => new Vector2(r.xMin + x * r.width, r.yMin + y * r.width);
+                    Click(fillTool);
+                    Click(slate.Views[0].Current?.Get(PebbleNodes.SwatchYellow));
+                    Pointer(canvas, EventType.MouseDown, At(0.5f, 0.2f));
+                    Pointer(canvas, EventType.MouseUp, At(0.5f, 0.2f));
+                    yield return Wait(0.6f);
+                    var onPhone = phone.Strokes.Count == 6 ? Fills.For(phone.Strokes, 5) : null;
+                    var onSlate = slate.Strokes.Count == 6 ? Fills.For(slate.Strokes, 5) : null;
+                    Check(slate.Tool == DrawTool.Fill && onPhone != null && onSlate != null && onPhone.Area.width > 0.15f && onPhone.Area.xMin > 0.35f
+                          && onPhone.Area.xMax < 0.65f && onPhone.Area.yMin > 0.15f && onPhone.Area.yMax < 0.45f && onPhone.Area == onSlate.Area,
+                        $"the paint bucket fills inside the face only, the same on both devices ({(onPhone == null ? "none" : onPhone.Area.ToString())})");
+                    yield return Shot("drawing-fill");
+                    Click(eraserTool);
+                    Pointer(canvas, EventType.MouseDown, At(0.2f, 0.47f));
+                    for (var i = 1; i <= 8; i++) Pointer(canvas, EventType.MouseDrag, At(0.2f + 0.02f * i, 0.47f));
+                    Pointer(canvas, EventType.MouseUp, At(0.36f, 0.47f));
+                    yield return Wait(0.5f);
+                    Check(slate.Tool == DrawTool.Eraser && phone.Strokes.Count == 7 && phone.Strokes[6].tool == DrawTool.Eraser
+                          && phone.Strokes[6].color == DrawingSurface.Paper && phone.Strokes[6].width > 0.02f,
+                        "the eraser rubs out with the paper's colour (a wider line), and the phone gets it too");
+                    yield return Shot("drawing-eraser");
+                    Click(pencilTool);
+                    Click(slate.Views[0].Current?.Get(PebbleNodes.SwatchInk));
+                    slate.Undo();
+                    yield return Wait(0.3f);
+                    slate.Undo();
+                    yield return Wait(0.5f);
+                    Check(slate.Tool == DrawTool.Pencil && phone.Strokes.Count == 5, $"back to the pencil; undo takes the eraser and the fill back ({phone.Strokes.Count} strokes)");
+                }
             }
             Check(FindLabel(slate, l => l.text.StartsWith("draw a")) != null, "the slate's drawing screen shows the prompt for pebble 3");
             yield return Shot("drawing");
@@ -422,7 +554,8 @@ namespace Pebble.Prototype
                 $"a second drawing the same day adds a second stone and a second pebble ({CairnStones(phone)} stones, {phone.Garden.Count} pebbles)");
             yield return Shot("cairn-second");
 
-            // Twenty days of keeping: the pebbles grow upwards and scroll over Figma's garden picture, which stays put.
+            // Twenty drawings kept: my garden is a sand garden bigger than the screen, dragged around in both directions
+            // with its pebbles, which take clear-sand spots from the middle outwards.
             for (var d = 0; d < 18; d++)
             {
                 phone.Command("day next");
@@ -432,30 +565,50 @@ namespace Pebble.Prototype
             yield return Until(() => phone.Board == "13-my-garden", 3f);
             yield return Wait(0.8f);
             var ground = FindNamed(phone, "garden") as ScrollView;
-            var pebbles = 0;
+            var pebbleEls = new Dictionary<string, VisualElement>();
             ground?.Query<VisualElement>().ForEach(e =>
             {
-                if (e.name != null && e.name.StartsWith("pebble: ")) pebbles++;
+                if (e.name != null && e.name.StartsWith("pebble: ")) pebbleEls[e.name.Substring(8)] = e;
             });
             var designs = new HashSet<int>();
             foreach (var g in phone.Garden) designs.Add(g.design);
-            Check(ground != null && pebbles == 20 && designs.Count == 2, $"20 drawings make 20 pebbles, in both designs ({pebbles})");
-            Check(ground != null && Mathf.Abs(ground.contentContainer.layout.width - ground.contentViewport.layout.width) < 2f
-                && ground.contentContainer.layout.height > ground.contentViewport.layout.height + 50f,
-                $"the garden outgrows the screen upwards only ({(ground == null ? "none" : ground.contentContainer.layout.size.ToString())})");
-            Check(ground != null && Mathf.Abs(ground.scrollOffset.y - (ground.contentContainer.layout.height - ground.contentViewport.layout.height)) < 2f,
-                "the garden opens at the bottom");
+            Check(ground != null && pebbleEls.Count == 20 && designs.Count == 2, $"20 drawings make 20 pebbles, in both designs ({pebbleEls.Count})");
+            Check(ground != null && ground.contentContainer.layout.width > ground.contentViewport.layout.width + 100f
+                && ground.contentContainer.layout.height > ground.contentViewport.layout.height + 100f,
+                $"the garden is bigger than the screen both ways ({(ground == null ? "none" : ground.contentContainer.layout.size.ToString())})");
+            if (ground != null)
+            {
+                var mid = ground.contentContainer.layout.size * 0.5f;
+                var bySlot = phone.Garden.OrderBy(g => g.slot)
+                    .Select(g => pebbleEls.TryGetValue(g.id, out var e) ? e.layout.center : new Vector2(-1e4f, -1e4f)).ToList();
+                var outward = true;
+                var apart = true;
+                for (var i = 0; i < bySlot.Count; i++)
+                {
+                    if (i > 0 && (bySlot[i] - mid).magnitude + 1f < (bySlot[i - 1] - mid).magnitude) outward = false;
+                    for (var j = i + 1; j < bySlot.Count; j++)
+                        if ((bySlot[i] - bySlot[j]).magnitude < 120f) apart = false;
+                }
+                Check(outward && apart, "pebbles take spots from the middle of the garden outwards, never on top of each other");
+            }
+            VisualElement newest = null;
+            if (phone.Garden.Count > 0) pebbleEls.TryGetValue(phone.Garden[phone.Garden.Count - 1].id, out newest);
+            Check(ground != null && newest != null && ground.contentViewport.worldBound.Contains(newest.worldBound.center), "the garden opens on the newest pebble");
             yield return Shot("garden-grown");
-            var gardenParent = ground?.hierarchy.parent;
-            var picture = gardenParent != null && gardenParent.hierarchy.IndexOf(ground) > 0 ? gardenParent.hierarchy[gardenParent.hierarchy.IndexOf(ground) - 1] : null;
-            var firstPebble = FindNamed(phone, "pebble: " + (phone.Garden.Count > 0 ? phone.Garden[0].id : "none"));
-            var pictureY = picture?.worldBound.y ?? 0f;
-            var pebbleY = firstPebble?.worldBound.y ?? 0f;
-            if (ground != null) ground.scrollOffset = new Vector2(10000f, 0f);
-            yield return Wait(0.3f);
-            Check(ground != null && picture != null && firstPebble != null && ground.scrollOffset.x < 1f && ground.scrollOffset.y < 1f
-                && firstPebble.worldBound.y > pebbleY + 200f && Mathf.Abs(picture.worldBound.y - pictureY) < 0.5f,
-                "scrolling moves the pebbles up and down only; the garden picture stays put");
+            var backdrop = FindNamed(phone, "garden backdrop");
+            if (ground != null && backdrop != null && newest != null)
+            {
+                var b0 = backdrop.worldBound.position;
+                var p0 = newest.worldBound.position;
+                var off0 = ground.scrollOffset;
+                ground.scrollOffset = off0 + new Vector2(off0.x > 150f ? -120f : 120f, off0.y > 150f ? -100f : 100f);
+                yield return Wait(0.3f);
+                var db = backdrop.worldBound.position - b0;
+                var dp = newest.worldBound.position - p0;
+                Check(Mathf.Abs(db.x) > 50f && Mathf.Abs(db.y) > 50f && (db - dp).magnitude < 0.5f,
+                    $"dragging moves the garden picture and its pebbles together, sideways and up and down ({db})");
+            }
+            else Check(false, "the garden has its picture inside the scrolling area");
             yield return Shot("garden-scrolled");
 
             phone.Command("jump 13c-my-garden--pooled");
@@ -497,7 +650,7 @@ namespace Pebble.Prototype
             var timerTitle = FindLabel(phone, l => l.text == "drawing timer");
             Check(timerTitle != null && timerTitle.resolvedStyle.color.r < 0.3f, "settings' section titles are black");
             Check(FindLabel(phone, l => l.text == "settings") != null && FindLabel(phone, l => l.text == "slate settings") == null
-                && FindLabel(phone, l => l.text.StartsWith("no nudges during these hours")) != null,
+                && FindLabel(phone, l => l.text.StartsWith("no nudges while you sleep or work")) != null,
                 "it's called 'settings', and the toggles have short descriptions");
             Check(FindLabel(phone, l => l.text == "disconnect") != null && FindLabel(phone, l => l.text == "connect a new slate") != null,
                 "the slate in use has 'disconnect', and the bottom button connects a new slate");
@@ -538,7 +691,7 @@ namespace Pebble.Prototype
             Check(phone.PairedSlate == null && !phone.B("paired"), "'disconnect' unpairs the slate in use");
             // Settings work without a slate: notifications, the timer and the rest stay usable and nothing is greyed out.
             var unpairedPrefs = new Dictionary<string, string>();
-            foreach (var k in new[] { "nudge_off", "nudge_hour", "nudge_minute", "quiet_hours_off", "quiet_from", "quiet_from_minute", "quiet_to", "quiet_to_minute" })
+            foreach (var k in PebbleNudge.SavedKeys)
                 unpairedPrefs[k] = PlayerPrefs.HasKey("pebble.settings." + k) ? PlayerPrefs.GetString("pebble.settings." + k) : null;
             var nudgeBefore = phone.B("nudge_off");
             Tap(phone, "btn: 5 min", Check);
@@ -576,7 +729,7 @@ namespace Pebble.Prototype
 
             // The daily nudge and quiet hours: off for a new user; switched on, a box under each shows its time(s), and tapping
             // a time opens hour, minute and am/pm wheels to change it (saved, and it moves the notification).
-            string[] nudgeKeys = { "nudge_off", "nudge_hour", "nudge_minute", "quiet_hours_off", "quiet_from", "quiet_from_minute", "quiet_to", "quiet_to_minute" };
+            var nudgeKeys = PebbleNudge.SavedKeys;
             var savedNudge = new Dictionary<string, string>();
             var varsBefore = new Dictionary<string, string>();
             foreach (var k in nudgeKeys)
@@ -650,6 +803,21 @@ namespace Pebble.Prototype
             Check(PebbleNudge.FireTime(phone) == 8 * 60 + 30, "a nudge at 8:30 am is outside those quiet hours");
             phone.Set("nudge_hour", "6");
             Check(PebbleNudge.FireTime(phone) == 7 * 60, "a nudge at 6:30 am waits until they end at 7:00 am");
+            Tap(phone, "btn: work hours from", Check);
+            yield return Wait(0.3f);
+            Check(phone.S("time_edit") == "work_from" && Shown(hours) && FindLabel(phone, l => l.text == "sleep") != null && FindLabel(phone, l => l.text == "work") != null,
+                "quiet hours has a sleep range and a work range; work's start opens the wheels");
+            Tap(phone, "btn: time done", Check);
+            yield return Wait(0.3f);
+            phone.Set("nudge_hour", "10");
+            var workEnd = PebbleNudge.WorkTo(phone) * 60 + PebbleNudge.MinuteOf(phone, "work_to_minute");
+            Check(PebbleNudge.FireTime(phone) == workEnd, $"a nudge at 10:30 am, during work hours, waits until work ends ({PebbleNudge.FireTime(phone)} min)");
+            if (FindNamed(phone, "settings scroll") is ScrollView settingsScroll)
+            {
+                settingsScroll.scrollOffset = new Vector2(0f, 10000f);
+                yield return Wait(0.3f);
+            }
+            yield return Shot("settings-sleep-work");
             Tap(phone, "switch: daily nudge", Check);
             yield return Wait(0.3f);
             Check(phone.B("nudge_off") && !Shown(nudgeTime), "switching the nudge off hides its time again");
@@ -809,6 +977,13 @@ namespace Pebble.Prototype
             if (savedOldDays != null) PlayerPrefs.SetString(PebbleNode.OldDaysKey, savedOldDays);
             if (savedSlates != null) PlayerPrefs.SetString(PebbleNode.MySlatesKey, savedSlates);
             else PlayerPrefs.DeleteKey(PebbleNode.MySlatesKey);
+            if (savedWelcomed.HasValue) PlayerPrefs.SetInt(PebbleHifi.WelcomedKey, savedWelcomed.Value);
+            else PlayerPrefs.DeleteKey(PebbleHifi.WelcomedKey);
+            foreach (var kv in savedNudgePrefs)
+            {
+                if (kv.Value == null) PlayerPrefs.DeleteKey("pebble.settings." + kv.Key);
+                else PlayerPrefs.SetString("pebble.settings." + kv.Key, kv.Value);
+            }
             PlayerPrefs.Save();
             phone.DayOffset = 0;
 

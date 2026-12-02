@@ -96,6 +96,14 @@ namespace Pebble.Prototype
                 Close();
             }) { text = "nudge in 5 s" };
             flow.Add(nudge);
+            // The first-time tutorial, again (it shows over home).
+            flow.Add(new Button(() =>
+            {
+                PlayerPrefs.DeleteKey(PebbleHifi.WelcomedKey);
+                Send("set welcome_step 1");
+                Send("jump " + (node != null && node.B("paired") ? "04-home" : "01-home--not-connected"));
+                Close();
+            }) { text = "show the welcome again" });
             var days = Row();
             // "Tomorrow" dates new drawings a day later (the garden shows them as yesterday, etc.); "start over"
             // empties the cairn and the garden.

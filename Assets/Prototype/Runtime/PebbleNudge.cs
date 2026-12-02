@@ -10,24 +10,28 @@ using Unity.Notifications.iOS;
 namespace Pebble.Prototype
 {
     /// <summary>
-    /// The daily nudge: a real iOS notification ("pebble." · today's prompt is waiting) every day at the nudge time,
-    /// moved to the end of quiet hours when it falls inside them, and cancelled when the nudge is off. Settings live in
+    /// The daily nudge: a real iOS notification ("pebble." · "pick up your pebble today!") every day at the nudge time,
+    /// moved past quiet hours (sleep and work, every day) when it falls inside them, and cancelled when the nudge is off. Settings live in
     /// the flow variables (so settings 22 shows them) and in PlayerPrefs (so they survive a restart). The phone owns them.
     /// The nudge and quiet hours start off; times are hours and minutes.
     /// In the Editor, "nudge in 5 s" (wizard) shows a notification banner on the phone view instead.
     /// </summary>
     public static class PebbleNudge
     {
-        public const int DefaultHour = 19, DefaultQuietFrom = 22, DefaultQuietTo = 8;
+        public const int DefaultHour = 19, DefaultQuietFrom = 22, DefaultQuietTo = 8, DefaultWorkFrom = 9, DefaultWorkTo = 17;
         public const string Title = "pebble.";
-        public const string Body = "a few minutes is plenty. today's prompt is waiting.";
+        public const string Body = "pick up your pebble today!";
         const string DailyId = "pebble.nudge.daily";
         const string TestId = "pebble.nudge.test";
         const string PrefPrefix = "pebble.settings.";
         static readonly string[] Saved =
         {
-            "nudge_off", "nudge_hour", "nudge_minute", "quiet_hours_off", "quiet_from", "quiet_from_minute", "quiet_to", "quiet_to_minute"
+            "nudge_off", "nudge_hour", "nudge_minute", "quiet_hours_off", "quiet_from", "quiet_from_minute", "quiet_to", "quiet_to_minute",
+            "work_from", "work_from_minute", "work_to", "work_to_minute"
         };
+
+        /// <summary>The settings PebbleNudge keeps between launches (PlayerPrefs "pebble.settings." + key).</summary>
+        public static IReadOnlyList<string> SavedKeys => Saved;
 
         static string scheduled;
 
@@ -43,6 +47,8 @@ namespace Pebble.Prototype
         public static int NudgeHour(IFlow f) => HourOf(f, "nudge_hour", DefaultHour);
         public static int QuietFrom(IFlow f) => HourOf(f, "quiet_from", DefaultQuietFrom);
         public static int QuietTo(IFlow f) => HourOf(f, "quiet_to", DefaultQuietTo);
+        public static int WorkFrom(IFlow f) => HourOf(f, "work_from", DefaultWorkFrom);
+        public static int WorkTo(IFlow f) => HourOf(f, "work_to", DefaultWorkTo);
 
         /// <summary>A minute variable (0-59); times start on the hour.</summary>
         public static int MinuteOf(IFlow f, string variable) =>
@@ -73,9 +79,31 @@ namespace Pebble.Prototype
         /// <summary>When the nudge goes off: its time, or the end of quiet hours if they are on and it falls inside them (same units as InQuiet).</summary>
         public static int FireHour(int hour, bool quietOn, int from, int to) => quietOn && InQuiet(hour, from, to) ? to : hour;
 
-        /// <summary>When the nudge goes off, in minutes after midnight.</summary>
-        public static int FireTime(IFlow f) => FireHour(NudgeHour(f) * 60 + MinuteOf(f, "nudge_minute"), !f.B("quiet_hours_off"),
-            QuietFrom(f) * 60 + MinuteOf(f, "quiet_from_minute"), QuietTo(f) * 60 + MinuteOf(f, "quiet_to_minute"));
+        /// <summary>
+        /// When the nudge goes off, given several quiet ranges (same units throughout): its time, moved to the end of any
+        /// range it falls in, again until it is clear of all of them (if they cover the whole day, the last move wins).
+        /// </summary>
+        public static int FireTime(int time, bool quietOn, params (int From, int To)[] ranges)
+        {
+            if (!quietOn) return time;
+            for (var pass = 0; pass <= ranges.Length; pass++)
+            {
+                var moved = false;
+                foreach (var r in ranges)
+                {
+                    if (!InQuiet(time, r.From, r.To)) continue;
+                    time = r.To;
+                    moved = true;
+                }
+                if (!moved) break;
+            }
+            return time;
+        }
+
+        /// <summary>When the nudge goes off, in minutes after midnight: clear of sleep and work quiet hours (both every day).</summary>
+        public static int FireTime(IFlow f) => FireTime(NudgeHour(f) * 60 + MinuteOf(f, "nudge_minute"), !f.B("quiet_hours_off"),
+            (QuietFrom(f) * 60 + MinuteOf(f, "quiet_from_minute"), QuietTo(f) * 60 + MinuteOf(f, "quiet_to_minute")),
+            (WorkFrom(f) * 60 + MinuteOf(f, "work_from_minute"), WorkTo(f) * 60 + MinuteOf(f, "work_to_minute")));
 
         /// <summary>Puts saved settings into a fresh set of flow variables (the phone, at every restart).</summary>
         public static void Load(Dictionary<string, object> vars)

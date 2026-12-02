@@ -65,6 +65,7 @@ To open the wizard on a device, **long-press the top-right corner** of the scree
 - **phone address / connect** (slate only), **this device is the** (role).
 - **pretend it's tomorrow**: new drawings are dated a day later, so the garden shows older ones as "yesterday" and so on.
 - **start over**: empties the cairn and the garden.
+- **show the welcome again**: clears "pebble.welcomed" and opens the first-time tutorial over home.
 - **nudge in 5 s** (phone, or the Editor): sends the daily nudge now. On the iPhone it's a real notification (lock the phone to see it on the lock screen); in the Editor it slides down as a banner on the phone view.
 - **forget my slates**: clears "my slates" on the phone, as if it had never paired.
 - **jump to screen**: goes to any board.
@@ -91,7 +92,9 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 - **Taps work like in Figma**: only layers with a Figma link catch taps, and every other layer lets taps through to what's underneath. Without this, layers Figma draws on top (the garden's 346×700 spacer, the alert's labels) swallowed taps on the garden pebbles and on "slate & timer" in 01b.
 
 - **Status bar**: Figma's fake "3:00 ●●●" row is hidden on the devices so the real status bar shows. In the Editor it shows the real time.
-- **Screen transitions** (`PebbleDeviceView.cs`): tapping to a new screen pushes it in from the right on both devices. Back taps (any button with "back" in its name, or a return to the screen you came from) push in from the left. A device whose screen barely changes (a pop-up or toast over the same screen, or the slate's unchanged half) cross-fades instead, as do timed steps (the rainbow and cairn sequences, time's up). The phone sends the transition with each board change, so the slate matches.
+- **Screen transitions** (`PebbleDeviceView.cs`): everything moves on the right-hand side. Tapping to a new screen slides it in from the right on both devices. Back taps (any button with "back" in its name, or a return to the screen you came from) slide the current screen out to the right, uncovering the one underneath; nothing comes in from the left. A device whose screen barely changes (a pop-up or toast over the same screen, or the slate's unchanged half) cross-fades instead, as do timed steps (the rainbow and cairn sequences, time's up). The phone sends the transition with each board change, so the slate matches.
+- **Welcome screen** (00): a tap on the phone sends white rings rippling across the whole screen from the finger, the sky floods out from it, and the next screen fades in (the tap goes ahead once the screen is covered).
+- **First-time tutorial**: the first time pebble opens (until it's finished or skipped; PlayerPrefs `pebble.welcomed`), five steps sit over home, with progress dots and "skip": 1. welcome to pebble. 2. set up your slate ("connect my slate" goes to the connect screen, and "continue" on "connected!" comes back; "later" skips; if a slate is paired it just says so). 3. the daily nudge (switch, and its time in half-hour steps) and quiet hours (switch; sleep and work). 4. a first milestone (5, 10, 15 or 20). 5. you're all set ("pick a prompt" with a slate, "done" without). Each step's picture is one of home's tiles. The wizard can show it again.
 - **Home** (01, 01b, 04): "pick a prompt" sits above the four tiles, so the main action comes first. There's no "a few minutes is plenty." under the header. "pick a prompt" is as tall as the other tiles, and the tiles sit centred between the header and the footer line.
 - **Milestones** (15, 10c/10d, 12c/12d): the count bubble at the bottom is centred on its own width (Figma's fixed offset assumed the shorter "per day" text), and the big number and "drawings" share a baseline.
   - Milestones start from 0 each time the app opens (the stones are cleared at launch; the garden is kept).
@@ -120,8 +123,8 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
   - "connect a new slate" at the bottom opens the connect screen to find new slates. It's the main (blue) button when none of your slates is nearby. The phone stores the list (wizard: **forget my slates**).
   - Everything works with or without a slate paired: the timer, the daily nudge, quiet hours and the phone prompt. Each switch has a short description. Section titles are black.
   - The timer note says "when time's up, you can add a minute or two if you need it." (no longer "a hard stop").
-  - **Daily nudge**, **quiet hours** and **show prompt on phone too** start off for a new user. Switched on, the nudge and quiet hours each show their time(s) in a white box under the switch ("remind me at 7:00 pm"; "from 10:00 pm" / "to 8:00 am"; "tap to edit"). Tapping a time opens a sheet with iOS-style hour, minute and am/pm wheels (drag or flick, tap a row, or use the mouse wheel); it saves as the wheels settle, and "done" or a tap outside closes it. The settings page scrolls when the boxes make it taller than the screen.
-  - The phone schedules a real iOS notification ("pebble." · "a few minutes is plenty. today's prompt is waiting.") every day at the nudge time, and reschedules it when anything changes. When the nudge falls inside quiet hours, it waits until they end. The nudge and quiet-hours settings are kept between launches (`pebble.settings.*` in PlayerPrefs).
+  - **Daily nudge**, **quiet hours** and **show prompt on phone too** start off for a new user. Switched on, the nudge and quiet hours each show their time(s) in a white box under the switch ("remind me at 7:00 pm"; quiet hours has two ranges, every day: **sleep** "from 10:00 pm" / "to 8:00 am" and **work** "from 9:00 am" / "to 5:00 pm"; "tap to edit"). Tapping a time opens a sheet with iOS-style hour, minute and am/pm wheels (drag or flick, tap a row, or use the mouse wheel); it saves as the wheels settle, and "done" or a tap outside closes it. The settings page scrolls when the boxes make it taller than the screen.
+  - The phone schedules a real iOS notification ("pebble." · "pick up your pebble today!") every day at the nudge time, and reschedules it when anything changes. When the nudge falls inside sleep or work hours, it waits until they end (if sleep runs straight into work, until work ends). The nudge and quiet-hours settings are kept between launches (`pebble.settings.*` in PlayerPrefs).
 - **Timer**: the 3, 5 and 10 minute timers are real countdowns. The choice on slate settings sets the drawing length, and its knob shows the choice.
   - The kept drawing's detail says how many minutes it had (the setting plus any added time). They are shown on both devices on the drawing screen and wherever the Figma copy says "3:00".
   - When the timer runs out on 08, both devices move to 09 "time's up".
@@ -129,6 +132,8 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
   - The phone's drawing screen shows the countdown centred and only "done early" (Figma's "+ 2 min" there is gone).
   - A drawing gets one extension: one +1 or +2 min at time's up. After that, the extend buttons are gone and the next time's up only offers "done" ("that was your extra time.").
 - **Drawing**: on 08 the slate has a real canvas. The six swatches set the ink, undo removes the last stroke, and redo (next to undo) puts it back; a new stroke clears what can be redone.
+  - **Tools** (after undo and redo; the one in use is blue): **pencil**; **eraser** (a wider line in the paper's colour; picking a colour while erasing goes back to the pencil); **fill**, a paint bucket: a tap floods the area of one colour under the finger (bounded by lines of any other colour and the canvas edges) with the ink. Undo takes back a fill or an eraser line like any stroke.
+  - A fill is computed from the strokes before it, rasterised at a fixed 1024 px width, so the slate and the phone fill the same area; it's drawn as a texture between the lines in drawing order (`DrawingSurface.cs`, `Fills`). Fills and erasing show in every preview on the phone (keep or toss, the drawing detail, the pooled view).
   - Strokes are stored in canvas-relative units, so the iPad and the phone render the same shape at any size.
 - **Phone preview**: the keep-or-toss and kept screens (10, 14, 14x) show the actual drawing. On keep-or-toss, "would you like to…" and the buttons follow the drawing rather than sitting at the bottom.
 - On 07, a tap anywhere on the slate ("tap anywhere to start drawing") clears the canvas and starts the timer.
@@ -145,9 +150,10 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 - **Invite** (17, 17s): one "copy link" button; Figma's separate code box (PEB-4821) is hidden. Sam's button reads "invite" (not "pick"), and the "link copied!" note no longer mentions the inbox.
 - **My garden** (13) starts empty. Each drawing you **keep** (on 10) becomes a pebble. The drawings are saved on the phone (`pebble-garden.json` in the app's data folder).
   - Each pebble is one of Figma's two garden pebbles, picked at random (sometimes mirrored). The drawing is not on the pebble.
-  - Figma's garden picture stays in place; only the pebbles scroll, vertically.
-  - Pebbles follow a stepping-stone path of six spots per screen height, filled from the bottom up; once a screen's worth is full, the path continues above. When the garden is scrolled by whole screens, the spots sit on the picture's clear sand (two of them are where Figma put its own pebbles).
-  - It opens at the bottom. On the phone you drag; in the Editor you can mouse-drag or use the trackpad.
+  - The garden is two-dimensional: a sand garden bigger than the screen (`Resources/garden-world.png`, three screens wide and two tall) that you drag in any direction; the picture moves with the pebbles. On the phone you drag; in the Editor you can mouse-drag or use the trackpad.
+  - It opens on the newest pebble (or the one just added, pointed out), or the middle while it's empty.
+  - Pebbles take spots on a staggered grid over clear sand, filled from the middle of the garden outwards; spots on the picture's rocks and their shadows (anything clearly darker than the sand) are skipped.
+  - **To use new garden art**, replace `Assets/Prototype/Resources/garden-world.png` with a picture drawn at 2 px per point (the phone screen is 402 × 874 pt, so 804 × 1748 px per screen); any size works, up to 4096 px a side. The spots follow the new picture's rocks automatically. The current picture is built by `Tools/makeworld.py` from Figma's garden (its sand, raked lines and complete rocks).
   - Tapping a pebble opens its drawing (14). The title is the day it was drawn ("today", "yesterday", a weekday, or a date). The caption gives the date, time of day and minutes, e.g. "thu, nov 19 · 8:47 pm · 4 min".
   - The pooled view (13c) shows the same drawings as cards, newest first, and scrolls.
   - **toss it ▸ confirm** removes that drawing's pebble. Its spot stays free for the next drawing kept.
@@ -155,7 +161,7 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 ## Still Wizard-of-Oz / hard-coded
 
 - The prompt is always "draw a muscular butterfly".
-- While the garden scrolls, pebbles pass over the picture's rocks. Figma's sample pebbles (cat loaf, mountains) are gone.
+- The big garden picture is a stand-in made from Figma's one-screen garden until the team's art is ready. Figma's sample pebbles (cat loaf, mountains) are gone.
 - A toss from the garden still plays Figma's skip animation ("skipped! … it still counts").
 - The phone prompt switch only flips; nothing reads it yet. The nudge's text is fixed (it doesn't name the day's prompt).
 - Pairing is simulated by the Figma flow. The real link is the TCP connection, shown in the wizard status.
@@ -171,7 +177,8 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 | `Assets/Figma/Mid-Fi--Copy/*.uxml` | Screens imported by the UI Toolkit Connector for Figma. Each UXML is one Figma step frame, with phone and slate side by side. |
 | `Runtime/PebbleFlow.g.cs`, `PebbleNodes.g.cs` | Generated from Figma: 74 boards, 104 taps, 39 timers, variable defaults, visibility and text bindings, fonts, 100 layout gaps, 788 text box heights, and named element paths. |
 | `Runtime/PebbleHifi.cs` | Hi-fi changes applied on top of the generated flow: timer, canvas, drawing preview, my garden, slates, status bar, pebble flight, cairn, Figma layout fixes and hit testing. |
-| `Runtime/PebbleHifi.Milestones.cs`, `.Settings.cs`, `.Flow.cs` | "set a milestone"; settings' nudge time and quiet hours; "all done?", tap to leave the cairn, the new pebble's halo, the invite pop-up's "done". |
+| `Runtime/PebbleHifi.Milestones.cs`, `.Settings.cs`, `.Flow.cs`, `.Welcome.cs` | "set a milestone"; settings' nudge time and sleep/work quiet hours; "all done?", tap to leave the cairn, the new pebble's halo, the invite pop-up's "done"; the welcome screen's ripple and the first-time tutorial. |
+| `Resources/garden-world.png`, `Editor/PebbleTextureImport.cs`, `../../Tools/makeworld.py` | The big garden picture, its import settings (full size, no rescale), and the script that built it. |
 | `Runtime/PebbleNudge.cs` | The daily nudge: schedules the iOS notification (Mobile Notifications package), quiet hours, saved settings, "nudge in 5 s". |
 | `Art/HD/` | The team's HD drawings, placed to fit Figma's traced-art frames (see "Hand-drawn art"). |
 | `Runtime/PebbleFigmaArt.cs` | Figma art the importer lost: the slate link glyphs, 19's pebbles and legend, and dashed borders. |

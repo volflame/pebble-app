@@ -167,7 +167,8 @@ namespace Pebble.Prototype
                 if (f.B("slate_selected")) f.PairSelected("03-connected");
             });
             Replace(boards, "03-connected", "btn: take me home", f => f.Go("22-slate---timer", 0.25f));
-            boards["03-connected"].Decorate(new LabelDecorator("take me home", (n, _) => n.S("connect_return").Length > 0 ? "back to settings" : "go to settings"));
+            boards["03-connected"].Decorate(new LabelDecorator("take me home", (n, _) =>
+                n.S("welcome_step").Length > 0 ? "continue" : n.S("connect_return").Length > 0 ? "back to settings" : "go to settings"));
             Replace(boards, "02-connect", "btn: back", f =>
             {
                 if (f.S("connect_return").Length > 0) f.Go(f.S("connect_return"), 0.25f);
@@ -358,6 +359,8 @@ namespace Pebble.Prototype
             ApplySettings(boards);
             // "all done?" before sending, tap to leave the cairn, the new pebble pointed out, the invite pop-up's "done".
             ApplyFlow(boards);
+            // The welcome screen's ripple, and the first-time tutorial over home.
+            ApplyWelcome(boards);
 
             // Last, so it sees the colours every other decorator set: grey text is black everywhere (and small white
             // text on the phone's sky-blue pills and cards), so nothing is hard to read against its background.
@@ -686,6 +689,8 @@ namespace Pebble.Prototype
         sealed class CanvasDecorator : IBoardDecorator
         {
             readonly object buttons = new object();
+            static readonly object tools = new object();
+            static readonly string[] ToolNames = { "pencil", "eraser", "fill" };
 
             static readonly KeyValuePair<int[], Color>[] Swatches =
             {
@@ -720,7 +725,8 @@ namespace Pebble.Prototype
                 {
                     Strokes = () => v.Node.Strokes,
                     Finished = s => v.Node.AddStroke(s),
-                    Ink = v.Node.Ink
+                    Ink = v.Node.Ink,
+                    Tool = v.Node.Tool
                 };
                 canvas.Insert(0, surface);
                 v.Data[this] = surface;
@@ -736,6 +742,8 @@ namespace Pebble.Prototype
                         e.StopPropagation();
                         v.Node.Ink = color;
                         surface.Ink = color;
+                        // Picking a colour while erasing goes back to the pencil.
+                        if (v.Node.Tool == DrawTool.Eraser) v.Node.Tool = surface.Tool = DrawTool.Pencil;
                         MarkSelected(v);
                     });
                 }
@@ -768,6 +776,38 @@ namespace Pebble.Prototype
                         undo.parent.Insert(undo.parent.IndexOf(undo) + 1, redo);
                         v.Data[buttons] = new KeyValuePair<VisualElement, VisualElement>(undo, redo);
                     }
+
+                    // Tools, after a gap: pencil, eraser, paint bucket. The one in use is blue.
+                    var toolButtons = new List<VisualElement>();
+                    for (var k = 0; k < ToolNames.Length; k++)
+                    {
+                        if (undo.parent == null || !(CopyOf(v, PebbleNodes.DrawUndo) is VisualElement button)) break;
+                        var tool = k;
+                        button.name = "slate: tool " + ToolNames[k];
+                        button.style.left = 48f + 2f * (96f + 16f) + 24f + k * (96f + 16f);
+                        if (button.childCount > 0)
+                        {
+                            var icon = button[0];
+                            icon.style.backgroundImage = StyleKeyword.None;
+                            icon.generateVisualContent += ctx => DrawToolIcon(ctx, tool, icon.contentRect);
+                        }
+                        if (button.Q<Label>() is Label label)
+                        {
+                            if (undo.Q<Label>() is Label model) CopyText(model, label, true);
+                            label.text = ToolNames[k];
+                        }
+                        SetPicking(button, true);
+                        button.RegisterCallback<ClickEvent>(e =>
+                        {
+                            e.StopPropagation();
+                            v.Node.Tool = tool;
+                            surface.Tool = tool;
+                            MarkSelected(v);
+                        });
+                        undo.parent.Add(button);
+                        toolButtons.Add(button);
+                    }
+                    v.Data[tools] = toolButtons;
                 }
                 MarkSelected(v);
                 Refresh(v);
@@ -781,6 +821,66 @@ namespace Pebble.Prototype
                     if (el == null) continue;
                     var on = swatch.Value == v.Node.Ink;
                     el.style.scale = new Scale(on ? new Vector2(1.2f, 1.2f) : Vector2.one);
+                }
+                if (!(v.Data.TryGetValue(tools, out var o) && o is List<VisualElement> list)) return;
+                for (var k = 0; k < list.Count; k++) list[k].style.backgroundColor = k == v.Node.Tool ? Accent : Color.white;
+            }
+
+            /// <summary>The tools' glyphs, drawn in ink in a 36 px box: a pencil, an eraser, a paint bucket.</summary>
+            static void DrawToolIcon(MeshGenerationContext ctx, int tool, Rect r)
+            {
+                if (r.width < 1f) return;
+                var k = r.width / 36f;
+                Vector2 P(float x, float y) => new Vector2(x * k, y * k);
+                var p = ctx.painter2D;
+                p.strokeColor = InkColor;
+                p.fillColor = InkColor;
+                p.lineWidth = 2.6f * k;
+                p.lineJoin = LineJoin.Round;
+                p.lineCap = LineCap.Round;
+                switch (tool)
+                {
+                    case DrawTool.Pencil:
+                        p.BeginPath();
+                        p.MoveTo(P(25, 4)); p.LineTo(P(32, 11)); p.LineTo(P(13, 30)); p.LineTo(P(6, 23)); p.ClosePath();
+                        p.Stroke();
+                        p.BeginPath();
+                        p.MoveTo(P(6, 23)); p.LineTo(P(13, 30)); p.LineTo(P(3, 33)); p.ClosePath();
+                        p.Fill();
+                        p.BeginPath();
+                        p.MoveTo(P(21, 8)); p.LineTo(P(28, 15));
+                        p.Stroke();
+                        break;
+                    case DrawTool.Eraser:
+                        p.BeginPath();
+                        p.MoveTo(P(21, 4)); p.LineTo(P(32, 15)); p.LineTo(P(17, 30)); p.LineTo(P(6, 19)); p.ClosePath();
+                        p.Stroke();
+                        p.BeginPath();
+                        p.MoveTo(P(6, 19)); p.LineTo(P(13, 12)); p.LineTo(P(24, 23)); p.LineTo(P(17, 30)); p.ClosePath();
+                        p.Fill();
+                        p.BeginPath();
+                        p.MoveTo(P(17, 32)); p.LineTo(P(33, 32));
+                        p.Stroke();
+                        break;
+                    default:
+                        // A tipped bucket pouring a drop.
+                        p.BeginPath();
+                        p.MoveTo(P(4, 15)); p.LineTo(P(16, 5)); p.LineTo(P(28, 19)); p.LineTo(P(16, 29)); p.ClosePath();
+                        p.Stroke();
+                        p.BeginPath();
+                        p.MoveTo(P(10, 22)); p.LineTo(P(28, 19)); p.LineTo(P(16, 29)); p.ClosePath();
+                        p.Fill();
+                        p.BeginPath();
+                        for (var i = 0; i < 16; i++)
+                        {
+                            var t = i / 16f * Mathf.PI * 2f;
+                            var pt = P(31f + 3.2f * Mathf.Cos(t), 27f + 3.2f * Mathf.Sin(t));
+                            if (i == 0) p.MoveTo(pt);
+                            else p.LineTo(pt);
+                        }
+                        p.ClosePath();
+                        p.Fill();
+                        break;
                 }
             }
 
@@ -1807,7 +1907,7 @@ namespace Pebble.Prototype
             static readonly string[] ToggleNotes =
             {
                 "a reminder each day to make a little time to draw.",
-                "no nudges during these hours.",
+                "no nudges while you sleep or work.",
                 "the prompt shows on this phone too, not only on the slate"
             };
 
@@ -2440,39 +2540,48 @@ namespace Pebble.Prototype
         }
 
         /// <summary>
-        /// Phone 13, my garden: empty at day 0, then one pebble per drawing kept. Figma's garden picture stays put;
-        /// the pebbles scroll vertically over it. They follow a stepping-stone path of six spots per screen height
-        /// (on the picture's clear sand when the garden is scrolled by whole screens; Figma's own pebble spots among
-        /// them), filled from the bottom up, a new screen above each time the last one is full. It opens at the
-        /// bottom. A pebble (one of Figma's two, picked at random per drawing) opens its drawing.
+        /// Phone 13, my garden: a sand garden bigger than the screen (Resources/garden-world.png, drawn at 2 px per point;
+        /// Figma's one-screen picture if it's missing) that you drag around in both directions, the pebbles moving with it.
+        /// Each drawing kept is a pebble (one of Figma's two, picked at random per drawing). Pebbles take spots on a
+        /// staggered grid over clear sand (never on the picture's rocks or their shadows), filled from the middle of the
+        /// garden outwards. It opens on the newest pebble (the middle while it's empty). A pebble opens its drawing.
         /// </summary>
         sealed class GardenDecorator : IBoardDecorator
         {
-            // Figma px. A screen of the garden picture, and the pebble spots on it (centres, from its top-left), bottom up.
-            const float ScreenW = 402f, ScreenH = 874f, PebbleScale = 0.86f;
-            static readonly Vector2[] Spots =
-            {
-                new Vector2(285f, 728f), new Vector2(94f, 615f), new Vector2(131f, 487f),
-                new Vector2(290f, 340f), new Vector2(100f, 330f), new Vector2(200f, 215f)
-            };
+            const float PebbleScale = 0.86f, PxPerPoint = 2f;
+            // Spot grid (points): spacing, side margins, and room for the header above and the hint and buttons below.
+            const float StepX = 160f, StepY = 130f, Side = 80f, Top = 150f, Bottom = 130f, Sample = 4f;
+            static readonly Vector2 OneScreen = new Vector2(402f, 874f);
             static readonly Vector2[] Native = { new Vector2(140f, 79f), new Vector2(150f, 85f) };
 
             readonly int[][] designs;
             readonly int[] backdrop;
             readonly int[][] hide;
 
+            static bool loaded;
+            static Texture2D worldArt;
+            static List<Vector2> spots;
+
+            [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+            static void ResetStatics()
+            {
+                loaded = false;
+                worldArt = null;
+                spots = null;
+            }
+
             sealed class State
             {
                 public ScrollView Scroll;
-                public VisualElement Ground;
+                public VisualElement Ground, Backdrop;
                 public Label Hint;
                 public string HintText, Sig;
                 public bool Dragged;
-                /// <summary>Centre (in the garden) of the pebble pointed out as just added, or -1.</summary>
-                public float NewY = -1f;
+                /// <summary>Where the garden opens (the newest pebble, the one pointed out, or the middle), in garden points.</summary>
+                public Vector2 Focus;
             }
 
-            /// <param name="backdrop">Figma's garden picture, which stays in place behind the scrolling pebbles.</param>
+            /// <param name="backdrop">Figma's one-screen garden picture: hidden, the big garden picture replaces it.</param>
             public GardenDecorator(int[][] designs, int[] backdrop, params int[][] hide)
             {
                 this.designs = designs;
@@ -2490,12 +2599,96 @@ namespace Pebble.Prototype
                 }
             }
 
-            /// <summary>Slot <paramref name="index"/>'s pebble centre in a garden <paramref name="height"/> px tall (from its top-left).</summary>
-            static Vector2 Centre(int index, float height)
+            static Texture2D WorldArt()
             {
-                var screen = index / Spots.Length;
-                var spot = Spots[index % Spots.Length];
-                return new Vector2(spot.x, height - (screen + 1) * ScreenH + spot.y);
+                if (!loaded)
+                {
+                    loaded = true;
+                    worldArt = Resources.Load<Texture2D>("garden-world");
+                }
+                return worldArt;
+            }
+
+            static Vector2 WorldSize(Texture2D art) => art != null ? new Vector2(art.width, art.height) / PxPerPoint : OneScreen;
+
+            /// <summary>Slot <paramref name="slot"/>'s pebble centre, in garden points.</summary>
+            static Vector2 Spot(int slot)
+            {
+                var list = Spots();
+                if (list.Count == 0) return OneScreen * 0.5f;
+                var ring = slot / list.Count;
+                return list[slot % list.Count] + new Vector2(40f, 30f) * ring;
+            }
+
+            /// <summary>
+            /// The pebble spots: a staggered grid over the garden, minus spots on the picture's rocks or shadows (anything
+            /// clearly darker than the sand, from a small copy of the picture), nearest the middle first.
+            /// </summary>
+            static List<Vector2> Spots()
+            {
+                if (spots != null) return spots;
+                var art = WorldArt();
+                var world = WorldSize(art);
+                bool[] dark = null;
+                int sw = 0, sh = 0;
+                if (art != null)
+                {
+                    sw = Mathf.Max(1, Mathf.RoundToInt(world.x / Sample));
+                    sh = Mathf.Max(1, Mathf.RoundToInt(world.y / Sample));
+                    var rt = RenderTexture.GetTemporary(sw, sh, 0, RenderTextureFormat.ARGB32);
+                    Graphics.Blit(art, rt);
+                    var previous = RenderTexture.active;
+                    RenderTexture.active = rt;
+                    var small = new Texture2D(sw, sh, TextureFormat.RGBA32, false);
+                    small.ReadPixels(new Rect(0, 0, sw, sh), 0, 0);
+                    small.Apply();
+                    RenderTexture.active = previous;
+                    RenderTexture.ReleaseTemporary(rt);
+                    var px = small.GetPixels32();
+                    UnityEngine.Object.Destroy(small);
+                    var lum = new float[px.Length];
+                    for (var i = 0; i < px.Length; i++) lum[i] = (0.299f * px[i].r + 0.587f * px[i].g + 0.114f * px[i].b) / 255f;
+                    var sorted = (float[])lum.Clone();
+                    Array.Sort(sorted);
+                    var sand = sorted[sorted.Length / 2];
+                    dark = new bool[px.Length];
+                    for (var i = 0; i < px.Length; i++) dark[i] = lum[i] < sand - 0.12f;
+                }
+                var list = new List<Vector2>();
+                for (var row = 0; Top + row * StepY <= world.y - Bottom; row++)
+                {
+                    var y = Top + row * StepY;
+                    for (var x = Side + (row % 2 == 1 ? StepX * 0.5f : 0f); x <= world.x - Side; x += StepX)
+                    {
+                        var c = new Vector2(x, y);
+                        if (dark == null || !Busy(dark, sw, sh, c)) list.Add(c);
+                    }
+                }
+                var mid = world * 0.5f;
+                list.Sort((a, b) =>
+                {
+                    var byDistance = (a - mid).sqrMagnitude.CompareTo((b - mid).sqrMagnitude);
+                    return byDistance != 0 ? byDistance : Mathf.Atan2(a.y - mid.y, a.x - mid.x).CompareTo(Mathf.Atan2(b.y - mid.y, b.x - mid.x));
+                });
+                spots = list;
+                return spots;
+            }
+
+            /// <summary>Whether a pebble (with a little room around it) at <paramref name="c"/> would sit on rock or shadow.</summary>
+            static bool Busy(bool[] dark, int sw, int sh, Vector2 c)
+            {
+                int x0 = Mathf.FloorToInt((c.x - 75f) / Sample), x1 = Mathf.CeilToInt((c.x + 75f) / Sample);
+                int y0 = Mathf.FloorToInt((c.y - 50f) / Sample), y1 = Mathf.CeilToInt((c.y + 50f) / Sample);
+                int n = 0, hit = 0;
+                for (var y = y0; y <= y1; y++)
+                    for (var x = x0; x <= x1; x++)
+                    {
+                        n++;
+                        if (x < 0 || y < 0 || x >= sw || y >= sh) continue;
+                        // ReadPixels rows start at the bottom.
+                        if (dark[(sh - 1 - y) * sw + x]) hit++;
+                    }
+                return hit > n * 0.03f;
             }
 
             public void Attach(BoardView v)
@@ -2505,8 +2698,10 @@ namespace Pebble.Prototype
                     if (v.Get(p) is VisualElement e) e.style.display = DisplayStyle.None;
                 foreach (var p in hide)
                     if (v.Get(p) is VisualElement e) e.style.display = DisplayStyle.None;
+                var art = WorldArt();
+                var world = WorldSize(art);
                 var st = new State();
-                st.Scroll = new ScrollView(ScrollViewMode.Vertical)
+                st.Scroll = new ScrollView(ScrollViewMode.VerticalAndHorizontal)
                 {
                     name = "garden",
                     touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped,
@@ -2519,12 +2714,34 @@ namespace Pebble.Prototype
                 s.top = 0f;
                 s.right = 0f;
                 s.bottom = 0f;
-                st.Ground = new VisualElement();
+                st.Ground = new VisualElement { name = "garden ground" };
                 st.Ground.style.flexShrink = 0f;
+                st.Ground.style.width = world.x;
+                st.Ground.style.height = world.y;
+                // The picture moves with the pebbles.
+                st.Backdrop = new VisualElement { name = "garden backdrop", pickingMode = PickingMode.Ignore };
+                var b = st.Backdrop.style;
+                b.position = Position.Absolute;
+                b.left = 0f;
+                b.top = 0f;
+                b.width = world.x;
+                b.height = world.y;
+                if (art != null) b.backgroundImage = new StyleBackground(art);
+                else if (CopyOf(v, backdrop) is VisualElement copy)
+                {
+                    copy.style.position = Position.Absolute;
+                    copy.style.left = 0f;
+                    copy.style.top = 0f;
+                    copy.style.width = world.x;
+                    copy.style.height = world.y;
+                    st.Backdrop.Add(copy);
+                }
+                st.Ground.Add(st.Backdrop);
                 st.Scroll.Add(st.Ground);
-                // Over Figma's picture (which stays put), behind the header fade, title and buttons.
+                // In place of Figma's picture, behind the header fade, title, hint and buttons.
                 var parent = picture.hierarchy.parent;
                 parent.hierarchy.Insert(parent.hierarchy.IndexOf(picture) + 1, st.Scroll);
+                picture.style.display = DisplayStyle.None;
                 foreach (var part in v.Board.PhoneParts)
                     v.Get(part)?.Query<Label>().ForEach(l =>
                     {
@@ -2532,26 +2749,24 @@ namespace Pebble.Prototype
                     });
                 st.HintText = st.Hint?.text;
                 MousePan(st);
-                // Open at the bottom once the garden is laid out.
                 EventCallback<GeometryChangedEvent> settle = null;
                 settle = _ =>
                 {
                     st.Scroll.UnregisterCallback(settle);
-                    if (st.NewY >= 0f) ScrollTo(st, st.NewY);
-                    else ToBottom(st);
+                    ScrollTo(st, st.Focus);
                 };
                 st.Scroll.RegisterCallback(settle);
                 v.Data[this] = st;
                 Refresh(v);
             }
 
-            /// <summary>Scroll so that garden height <paramref name="y"/> is in the middle of the screen.</summary>
-            static void ScrollTo(State st, float y) =>
+            /// <summary>Scroll so that garden point <paramref name="p"/> is in the middle of the screen (or as near as the edges allow).</summary>
+            static void ScrollTo(State st, Vector2 p) =>
                 st.Scroll.schedule.Execute(() =>
                 {
-                    var view = st.Scroll.contentViewport.layout.height;
-                    var max = Mathf.Max(0f, st.Scroll.contentContainer.layout.height - view);
-                    st.Scroll.scrollOffset = new Vector2(0f, Mathf.Clamp(y - view * 0.5f, 0f, max));
+                    var view = st.Scroll.contentViewport.layout.size;
+                    var max = Vector2.Max(Vector2.zero, st.Scroll.contentContainer.layout.size - view);
+                    st.Scroll.scrollOffset = new Vector2(Mathf.Clamp(p.x - view.x * 0.5f, 0f, max.x), Mathf.Clamp(p.y - view.y * 0.5f, 0f, max.y));
                 });
 
             /// <summary>A soft, pulsing halo behind the pebble just added, and a "just added" tag above it.</summary>
@@ -2596,9 +2811,6 @@ namespace Pebble.Prototype
                 ground.Add(tag);
             }
 
-            static void ToBottom(State st) =>
-                st.Scroll.schedule.Execute(() => st.Scroll.scrollOffset = new Vector2(0f, Mathf.Max(0f, st.Scroll.contentContainer.layout.height - st.Scroll.contentViewport.layout.height)));
-
             /// <summary>The Editor has no touch: a mouse drag pans the garden too (a drag that ends on a pebble doesn't open it).</summary>
             static void MousePan(State st)
             {
@@ -2623,7 +2835,7 @@ namespace Pebble.Prototype
                         st.Dragged = true;
                         scroll.CapturePointer(e.pointerId);
                     }
-                    scroll.scrollOffset = new Vector2(0f, from.y - d.y);
+                    scroll.scrollOffset = from - d;
                 }, TrickleDown.TrickleDown);
                 scroll.RegisterCallback<PointerUpEvent>(e =>
                 {
@@ -2648,18 +2860,16 @@ namespace Pebble.Prototype
                 st.Sig = sig.ToString();
 
                 st.Ground.Clear();
-                var screens = 1;
-                foreach (var d in garden) screens = Mathf.Max(screens, d.slot / Spots.Length + 1);
-                var height = ScreenH * screens;
-                st.Ground.style.width = ScreenW;
-                st.Ground.style.height = height;
-                st.NewY = -1f;
-                foreach (var d in garden)
+                st.Ground.Add(st.Backdrop);
+                st.Focus = WorldSize(WorldArt()) * 0.5f;
+                var pointed = false;
+                for (var i = 0; i < garden.Count; i++)
                 {
+                    var d = garden[i];
                     var pebble = CopyOf(v, designs[d.design & 1]);
                     if (pebble == null) continue;
                     var size = Native[d.design & 1] * PebbleScale;
-                    var c = Centre(d.slot, height);
+                    var c = Spot(d.slot);
                     var r = new Rect(c.x - size.x * 0.5f, c.y - size.y * 0.5f, size.x, size.y);
                     var ps = pebble.style;
                     ps.display = DisplayStyle.Flex;
@@ -2669,11 +2879,14 @@ namespace Pebble.Prototype
                     ps.width = r.width;
                     ps.height = r.height;
                     if (d.flip) ps.scale = new Scale(new Vector2(-1f, 1f));
+                    // Opens on the newest pebble, or on the one pointed out as just added.
                     if (d.id == pointOut)
                     {
                         PointOut(st.Ground, r);
-                        st.NewY = c.y;
+                        st.Focus = c;
+                        pointed = true;
                     }
+                    else if (!pointed && i == garden.Count - 1) st.Focus = c;
                     pebble.name = "pebble: " + d.id;
                     SetPicking(pebble, true);
                     var id = d.id;
@@ -2684,9 +2897,7 @@ namespace Pebble.Prototype
                     });
                     st.Ground.Add(pebble);
                 }
-                if (first) return;
-                if (st.NewY >= 0f) ScrollTo(st, st.NewY);
-                else ToBottom(st);
+                if (!first && pointed) ScrollTo(st, st.Focus);
             }
         }
 

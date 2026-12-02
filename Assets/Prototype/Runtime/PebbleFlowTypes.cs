@@ -44,6 +44,8 @@ namespace Pebble.Prototype
         public Action<IFlow> Run { get; set; }
         /// <summary>For an element the hi-fi adds (not in the Figma UXML); Path then only says which device the tap is on.</summary>
         public Func<BoardView, VisualElement> Element;
+        /// <summary>How the screen changes when this tap changes it; unset: a push (back if the name says "back").</summary>
+        public ScreenTransition? Transition;
 
         public Tap(string name, int[] path, Action<IFlow> run)
         {

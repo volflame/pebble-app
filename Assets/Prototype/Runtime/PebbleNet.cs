@@ -18,8 +18,12 @@ namespace Pebble.Prototype
         public Color color;
         /// <summary>Line width as a fraction of the canvas width.</summary>
         public float width;
-        /// <summary>Points in canvas units: x and y both divided by the canvas width.</summary>
+        /// <summary>Points in canvas units: x and y both divided by the canvas width (a fill has one: where it was tapped).</summary>
         public List<Vector2> points = new List<Vector2>();
+        /// <summary><see cref="DrawTool"/>: 0 pencil (also older strokes), 1 eraser, 2 paint-bucket fill.</summary>
+        public int tool;
+        /// <summary>The canvas's height over its width when it was drawn (fills need the canvas's edges).</summary>
+        public float aspect;
     }
 
     /// <summary>One newline-delimited JSON message between the phone (host) and the slate (client).</summary>
