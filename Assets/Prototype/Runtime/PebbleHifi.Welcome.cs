@@ -616,7 +616,7 @@ namespace Pebble.Prototype
                         st.Title.text = paired ? "your slate is connected" : "set up your slate";
                         st.Body.text = paired
                             ? "it's ready for your first drawing."
-                            : "you draw on the slate, an iPad nearby. tap its screen to wake it, then pair it from here.";
+                            : "you draw on the slate. tap its screen to wake it, then pair it from here.";
                         st.NextLabel.text = paired ? "next" : "connect my slate";
                         break;
                     case 3:
