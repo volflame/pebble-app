@@ -206,6 +206,24 @@ namespace Pebble.Prototype
             var garden = Element(phone, "tile: my garden");
             Check(pick != null && garden != null && pick.worldBound.yMax <= garden.worldBound.yMin,
                 "home puts 'pick a prompt' above the four tiles");
+            {
+                // The rows spread evenly: the same space above the first (from the header's line), between them and below
+                // the last (to the footer).
+                var box = pick?.parent;
+                var page = box?.parent;
+                var at = page?.IndexOf(box) ?? -1;
+                if (box != null && box.childCount >= 3 && at >= 1 && at + 2 < page.childCount)
+                {
+                    var rows = box.Children().Select(r => r.worldBound).ToList();
+                    var gaps = new List<float> { rows[0].yMin - page[0].worldBound.yMax };
+                    for (var i = 1; i < rows.Count; i++) gaps.Add(rows[i].yMin - rows[i - 1].yMax);
+                    gaps.Add(page[at + 2].worldBound.yMin - rows[rows.Count - 1].yMax);
+                    var unit = pick[0].worldBound.height;
+                    Check(gaps.Min() > unit * 0.3f && gaps.Max() - gaps.Min() < unit * 0.05f,
+                        $"home's rows spread evenly between the header and the footer ({string.Join(", ", gaps.Select(g => (g / unit * 128f).ToString("0")))} pt)");
+                }
+                else Check(false, "home's rows spread evenly (layout not found)");
+            }
             Tap(phone, "btn: slate status", Check);
             yield return Until(() => phone.Board == "22-slate---timer", 3f);
             Check(phone.Board == "22-slate---timer", "the home screen's 'slate not connected' pill opens settings");
@@ -531,6 +549,15 @@ namespace Pebble.Prototype
             Check(phone.Board == "10-keep-or-toss" && FindLabel(phone, l => l.text == "keep this pebble?") != null
                   && Pickable(phone, FindNamed(phone, "confirm yes")) && phone.Garden.Count == 0,
                 "'keep' asks first: 'keep this pebble?', nothing kept yet");
+            {
+                var cross = FindNamed(phone, "confirm cross");
+                var tick = FindNamed(phone, "confirm yes");
+                var back = FindNamed(phone, "confirm back");
+                var arrowShown = back != null && back.childCount > 0 && back[0] != cross && back[0].resolvedStyle.display != DisplayStyle.None;
+                Check(cross != null && tick != null && !arrowShown && cross.resolvedStyle.backgroundImage.texture != null
+                      && Mathf.Abs(cross.worldBound.height - tick.worldBound.height * 66f / 92f) < tick.worldBound.height * 0.1f,
+                    "'keep this pebble?' cancels with the red ✕ (no back arrow), about the size of the check's box");
+            }
             yield return Shot("keep-confirm");
             Tap(phone, "btn: confirm", Check);
             // Milestones: the first drawing's stone falls onto an empty cairn and the count becomes 1 as it lands.
@@ -621,11 +648,22 @@ namespace Pebble.Prototype
             yield return Wait(0.3f);
             Check(phone.Board == "10-keep-or-toss" && FindLabel(phone, l => l.text == "toss this pebble?") != null,
                 "'toss' asks first: 'toss this pebble?'");
+            {
+                var back = FindNamed(phone, "confirm back");
+                Check(FindNamed(phone, "confirm cross") == null && back != null && back.childCount > 0 && back[0].resolvedStyle.display != DisplayStyle.None,
+                    "'toss this pebble?' keeps the back arrow, not the ✕");
+            }
             yield return Shot("toss-confirm");
             Tap(phone, "btn: confirm back", Check);
             yield return Wait(0.3f);
             Check(phone.Board == "10-keep-or-toss" && FindNamed(phone, "confirm panel") == null && phone.Garden.Count == 1,
                 "the panel's back arrow cancels, staying on keep or toss");
+            Tap(phone, "btn: keep", Check);
+            yield return Wait(0.2f);
+            Tap(phone, "btn: confirm back", Check);
+            yield return Wait(0.3f);
+            Check(phone.Board == "10-keep-or-toss" && FindNamed(phone, "confirm panel") == null && phone.Garden.Count == 1,
+                "the ✕ cancels 'keep this pebble?' too, staying on keep or toss");
             Tap(phone, "btn: keep", Check);
             yield return Wait(0.2f);
             Tap(phone, "btn: confirm", Check);
@@ -1805,10 +1843,17 @@ namespace Pebble.Prototype
                         seen++;
                         var b = l.worldBound;
                         var need = l.MeasureTextSize(l.text, l.layout.width, VisualElement.MeasureMode.Exactly, 0f, VisualElement.MeasureMode.Undefined);
-                        var line = l.MeasureTextSize(l.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);
-                        var oneLine = l.resolvedStyle.whiteSpace == WhiteSpace.NoWrap;
-                        if (b.xMin < screen.xMin - 1f || b.xMax > screen.xMax + 1f || (oneLine ? line.x > l.layout.width + 1f : need.y > l.layout.height + 1f))
-                            problems.Add($"{(node == phone ? "phone" : "slate")} {b} needs {need}");
+                        bool fits;
+                        if (l.resolvedStyle.whiteSpace != WhiteSpace.NoWrap) fits = need.y <= l.layout.height + 1f;
+                        else if (l.parent.resolvedStyle.flexDirection == FlexDirection.Row && l.parent.parent != null)
+                            // A top bar: the prompt ends before the timer beside it.
+                            fits = l.parent.parent.Children().Where(c => c != l.parent && c.resolvedStyle.display != DisplayStyle.None)
+                                .All(c => b.xMax <= c.worldBound.xMin - 8f);
+                        else
+                            // 07: a one-line label too long for its column gets squeezed to the column's whole width.
+                            fits = b.width < l.parent.worldBound.width * 0.95f;
+                        if (b.xMin < screen.xMin - 1f || b.xMax > screen.xMax + 1f || !fits)
+                            problems.Add($"{(node == phone ? "phone" : "slate")} {b} in {l.parent.worldBound}");
                     });
                 }
             check(seen > 0 && problems.Count == 0,

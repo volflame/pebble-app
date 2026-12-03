@@ -142,23 +142,30 @@ namespace Pebble.Prototype
             foreach (var key in new[] { "04-home", "01-home--not-connected", "01b-connect-first" })
                 boards[key].Decorate(new HeaderBarDecorator(new[] { 0, 0, 0 }, new[] { 0, 0, 3 }, new[] { 0, 0, 4 }));
             // Home: no "a few minutes is plenty." under the header; "pick a prompt" is as tall as the other tiles (Figma had
-            // 110 vs 128), and the tiles sit centred between the header and the footer line instead of leaving a big gap
-            // above the footer.
+            // 110 vs 128), and the three rows spread evenly between the header and the footer line: the space above the
+            // first row, between the rows and below the last is the same, instead of the rows bunching in the middle.
             {
-                int[] tagline = { 0, 0, 5 }, above = { 0, 0, 6 }, pickTile = { 0, 0, 7, 2, 0 }, below = { 0, 0, 8 };
+                int[] tagline = { 0, 0, 5 }, above = { 0, 0, 6 }, tiles = { 0, 0, 7 }, pickTile = { 0, 0, 7, 2, 0 }, below = { 0, 0, 8 };
                 foreach (var key in new[] { "04-home", "01-home--not-connected", "01b-connect-first" })
-                    boards[key].Decorate(new TweakDecorator(true, new[] { tagline, above, pickTile, below }, v =>
+                    boards[key].Decorate(new TweakDecorator(true, new[] { tagline, above, tiles, pickTile, below }, v =>
                     {
                         if (v.Get(tagline) is Label line && line.text.StartsWith("a few minutes", StringComparison.Ordinal))
                             line.style.display = DisplayStyle.None;
                         if (v.Get(pickTile) is VisualElement tile) tile.style.height = 128f;
+                        // Figma's 16 px between rows, matched below the last row (the header already leaves 18 px under
+                        // its line); the rest is shared out evenly.
                         foreach (var p in new[] { above, below })
                         {
                             if (!(v.Get(p) is VisualElement gap)) continue;
-                            gap.style.minHeight = 28f;
-                            gap.style.height = StyleKeyword.Auto;
-                            gap.style.flexBasis = 0f;
-                            gap.style.flexGrow = 1f;
+                            var h = p == above ? 0f : 16f;
+                            gap.style.minHeight = h;
+                            gap.style.height = h;
+                            gap.style.flexGrow = 0f;
+                        }
+                        if (v.Get(tiles) is VisualElement rows)
+                        {
+                            rows.style.flexGrow = 1f;
+                            rows.style.justifyContent = Justify.SpaceEvenly;
                         }
                     }));
             }
@@ -1075,6 +1082,8 @@ namespace Pebble.Prototype
                 public bool Fits;
                 /// <summary>Its Figma font size, read once it has a resolved style.</summary>
                 public float Size;
+                /// <summary>The text last fitted.</summary>
+                public string Fitted;
             }
 
             public IEnumerable<int[]> Paths
@@ -1139,6 +1148,10 @@ namespace Pebble.Prototype
                 if (float.IsNaN(room) || room <= 0f) return;
                 var natural = l.MeasureTextSize(l.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x * e.Size / current;
                 var target = natural > room ? Mathf.Floor(e.Size * room / natural) : e.Size;
+                // The same text only ever shrinks: measured again at its new size it can come out a hair different,
+                // and growing back would flip between two sizes on every layout.
+                if (e.Fitted == l.text && target > current) return;
+                e.Fitted = l.text;
                 if (Mathf.Abs(target - current) >= 0.5f) l.style.fontSize = target;
             }
         }
@@ -1246,7 +1259,9 @@ namespace Pebble.Prototype
 
         /// <summary>
         /// 10: the keep / toss confirmation, a copy of Figma's "toss this pebble?" panel and its veil (14x), shown
-        /// while the "confirm" variable is "keep" or "toss". Element(v, 0/1/2) is its back arrow, check, and veil.
+        /// while the "confirm" variable is "keep" or "toss". Element(v, 0/1/2) is its cancel button, check, and veil.
+        /// "keep this pebble?" cancels with a red ✕ stone (Resources/x-button.png) beside the check; "toss this
+        /// pebble?" keeps Figma's back arrow, so a ✕ isn't mistaken for "toss".
         /// </summary>
         sealed class ConfirmDecorator : IBoardDecorator
         {
@@ -1255,7 +1270,7 @@ namespace Pebble.Prototype
 
             sealed class State
             {
-                public VisualElement Veil, Panel, Back, Yes;
+                public VisualElement Veil, Panel, Back, Yes, Arrow, Cross;
                 public Label Title, Body;
                 public string TossBody;
             }
@@ -1292,6 +1307,17 @@ namespace Pebble.Prototype
                 panel.name = "confirm panel";
                 back.name = "confirm back";
                 yes.name = "confirm yes";
+                // The ✕ matches the check's box (the check's tick rises above it, so the ✕ sits a little low).
+                var cross = new VisualElement { name = "confirm cross", pickingMode = PickingMode.Ignore };
+                var crossArt = Resources.Load<Texture2D>("x-button");
+                if (crossArt != null) cross.style.backgroundImage = new StyleBackground(crossArt);
+                cross.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
+                cross.style.width = 68f;
+                cross.style.height = 66f;
+                cross.style.flexShrink = 0f;
+                cross.style.marginTop = 11f;
+                cross.style.display = DisplayStyle.None;
+                back.Add(cross);
                 Player?.SetHeadingFont(labels[0]);
                 Player?.SetUiFont(labels[1]);
                 // Left-aligned, as on the garden's "toss this pebble?" (14x).
@@ -1302,7 +1328,11 @@ namespace Pebble.Prototype
                 veil.pickingMode = PickingMode.Position;
                 host.Add(veil);
                 host.Add(panel);
-                v.Data[this] = new State { Veil = veil, Panel = panel, Back = back, Yes = yes, Title = labels[0], Body = labels[1], TossBody = labels[1].text };
+                v.Data[this] = new State
+                {
+                    Veil = veil, Panel = panel, Back = back, Yes = yes, Arrow = back.childCount > 0 ? back[0] : null, Cross = cross,
+                    Title = labels[0], Body = labels[1], TossBody = labels[1].text
+                };
                 Refresh(v);
             }
 
@@ -1314,8 +1344,13 @@ namespace Pebble.Prototype
                 st.Veil.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
                 st.Panel.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!open) return;
-                st.Title.text = choice == "keep" ? "keep this pebble?" : "toss this pebble?";
-                st.Body.text = choice == "keep" ? KeepBody : st.TossBody;
+                var keep = choice == "keep";
+                st.Title.text = keep ? "keep this pebble?" : "toss this pebble?";
+                st.Body.text = keep ? KeepBody : st.TossBody;
+                if (st.Arrow != null) st.Arrow.style.display = keep ? DisplayStyle.None : DisplayStyle.Flex;
+                st.Cross.style.display = keep ? DisplayStyle.Flex : DisplayStyle.None;
+                // As tall as the check's button with the ✕, so the two line up; Figma's height with the arrow.
+                st.Back.style.height = keep ? new StyleLength(92f) : new StyleLength(StyleKeyword.Null);
             }
         }
 
