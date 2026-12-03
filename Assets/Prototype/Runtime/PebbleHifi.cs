@@ -17,6 +17,11 @@ namespace Pebble.Prototype
         static readonly Color Accent = new Color32(0x76, 0xB8, 0xE1, 0xFF);
         /// <summary>Pick a prompt's ground (Figma 05's picture).</summary>
         internal static readonly Color PromptBrown = new Color32(0xB0, 0x8D, 0x6B, 0xFF);
+        /// <summary>
+        /// The front face of the slate's stone button (Art/HD/slate-button.png), as fractions of the picture: its dark
+        /// top edge and right side put the face left of and below the picture's middle.
+        /// </summary>
+        internal static readonly Rect SlateStoneFace = Rect.MinMaxRect(38f / 357f, 55f / 243f, 297f / 357f, 212f / 243f);
 
         public static void Apply(Dictionary<string, Board> boards)
         {
@@ -2656,12 +2661,22 @@ namespace Pebble.Prototype
                         var i = Array.IndexOf(figma, l.text.Trim());
                         if (i < 0) return;
                         found.Add(new KeyValuePair<Label, int>(l, i));
-                        // The slate's stone button centres "no" with a fixed margin (it's 54 px wide), so "done" hung
-                        // off to the right: it's centred by its own width instead.
+                        // Figma centres the slate's "no" with fixed margins (for its 54 px width), so "done" hung off to
+                        // the right, and both sat right of the stone's front face. The label fills the face instead, with
+                        // its text centred.
                         if (figma[i] == "no")
                         {
+                            var f = SlateStoneFace;
+                            l.style.left = Length.Percent(f.xMin * 100f);
+                            l.style.right = Length.Percent((1f - f.xMax) * 100f);
+                            l.style.top = Length.Percent(f.yMin * 100f);
+                            l.style.bottom = Length.Percent((1f - f.yMax) * 100f);
+                            l.style.width = StyleKeyword.Auto;
+                            l.style.height = StyleKeyword.Auto;
                             l.style.marginLeft = 0f;
-                            l.style.translate = new Translate(Length.Percent(-50f), 0f);
+                            l.style.marginTop = 0f;
+                            l.style.translate = new Translate(0f, 0f);
+                            l.style.unityTextAlign = TextAnchor.MiddleCenter;
                         }
                     });
                 v.Data[this] = found;

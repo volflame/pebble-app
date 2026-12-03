@@ -492,6 +492,11 @@ namespace Pebble.Prototype
             yield return Until(() => phone.Board == PebbleNode.TimesUpBoard && slate.Board == phone.Board, 3f);
             Check(slate.Board == PebbleNode.TimesUpBoard, "timer running out moves both to 09 time's up");
 
+            yield return Wait(0.3f);
+            {
+                var (off, centred) = OnStoneFace(FindLabel(slate, l => l.text == "no"));
+                Check(centred, $"'no' sits in the middle of its stone's front face ({off.x:0.0}, {off.y:0.0} px off)");
+            }
             Tap(slate, "btn: +1 min", Check);
             yield return Until(() => phone.Board == PebbleNode.DrawingBoard && slate.Board == phone.Board, 3f);
             Check(slate.Board == PebbleNode.DrawingBoard && phone.TimerOn && phone.TimerLeft > 8f && phone.TimerLeft <= 10.5f,
@@ -505,10 +510,8 @@ namespace Pebble.Prototype
                 && FindLabel(phone, l => l.text == "+ 1 min") == null && FindLabel(phone, l => l.text == "I'm done") != null,
                 "the second time's up only offers 'done', on both devices");
             {
-                var doneWord = FindLabel(slate, l => l.text == "done");
-                var stoneButton = doneWord?.parent;
-                var off = doneWord != null && stoneButton != null ? doneWord.worldBound.center.x - stoneButton.worldBound.center.x : 999f;
-                Check(Mathf.Abs(off) < 3f, $"'done' sits in the middle of its stone ({off:0.0} px off)");
+                var (off, centred) = OnStoneFace(FindLabel(slate, l => l.text == "done"));
+                Check(centred, $"'done' sits in the middle of its stone's front face ({off.x:0.0}, {off.y:0.0} px off)");
             }
             Tap(slate, "btn: +2 min", Check);
             yield return Wait(0.4f);
@@ -1812,6 +1815,18 @@ namespace Pebble.Prototype
                 $"the longest prompt fits on {name.Replace("long-prompt-", string.Empty)} ({seen} shown{(problems.Count > 0 ? ": " + string.Join("; ", problems) : string.Empty)})");
             phone.Set(PebbleNode.PromptVar, picked);
             yield return Wait(0.2f);
+        }
+
+        /// <summary>How far a slate stone button's word is from the middle of the stone's front face, and whether that's under 3 px.</summary>
+        static (Vector2 off, bool centred) OnStoneFace(Label word)
+        {
+            var stone = word?.parent;
+            if (stone == null) return (Vector2.one * 999f, false);
+            var b = stone.worldBound;
+            var f = PebbleHifi.SlateStoneFace;
+            var face = new Vector2(b.xMin + b.width * f.center.x, b.yMin + b.height * f.center.y);
+            var off = word.worldBound.center - face;
+            return (off, Mathf.Abs(off.x) < 3f && Mathf.Abs(off.y) < 3f);
         }
 
         static IEnumerator Shot(string name)
