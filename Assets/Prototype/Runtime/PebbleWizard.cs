@@ -223,7 +223,7 @@ namespace Pebble.Prototype
         public void Refresh()
         {
             if (node == null) return;
-            status.text = player.Describe(node);
+            status.text = player.Describe(node) + (player.Role == PebbleRole.Slate ? string.Empty : $"\nprompts: {PebblePrompts.Status}");
             shortTimers.SetValueWithoutNotify(node.B("short_timers"));
             paired.SetValueWithoutNotify(node.B("paired"));
             hostRow.style.display = node.Mode == PebbleNode.Kind.Client && player.Role == PebbleRole.Slate ? DisplayStyle.Flex : DisplayStyle.None;

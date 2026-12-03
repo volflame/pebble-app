@@ -146,6 +146,10 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 - **Phone preview**: the keep-or-toss and kept screens (10, 14, 14x) show the actual drawing. On keep-or-toss, "would you like to…" and the buttons follow the drawing rather than sitting at the bottom.
 - On 07, a tap anywhere on the slate ("tap anywhere to start drawing") clears the canvas and starts the timer.
 - **The pebble you pick** (1–4) is remembered: "nice pick." (06), the flight and the prompt on the slate (07) all show it.
+- **Prompt bank** (`Runtime/PebblePrompts.cs`): each pebble hides its own prompt for the day. The four are taken in turn from a fixed shuffle of the bank, so a prompt comes back only once the whole bank has been used. Picking a pebble puts its prompt in the `prompt` variable, which the slate gets with the others; 07, 08, 09 and 10 show it on both devices in place of Figma's sample, and a kept pebble keeps the prompt it was drawn to (14, 19b, 21).
+  - The bank is a Google Sheet, published to the web as CSV (File ▸ Share ▸ Publish to web ▸ the prompts sheet ▸ Comma-separated values ▸ Publish). The link is in `PebblePrompts.SheetUrl`. Prompts go one per row under a column headed `prompt` (or in the first column if no column is called that), written as they should read, e.g. "draw a muscular butterfly". Blank rows and repeats are skipped.
+  - Each launch the phone downloads the sheet (5-second timeout) and saves a copy on the phone (`prompts.csv` in the app's data folder). Offline, or if the sheet isn't published, it uses the last copy; before any download, `Resources/prompts.csv` (same format). **Pebble ▸ Update Built-in Prompts** copies the sheet into it; run it before a build so a fresh install starts with the current bank. Edits to the sheet reach the phone the next time the app opens. The slate never downloads it.
+  - The wizard says how many prompts are in use and where they came from (sheet, saved copy, built in).
   - On 07 the slate draws the picked pebble itself, because Figma's variants for pebbles 2–4 there are empty placeholders. The prompt text shows for every pebble on 07, 08 and 09; Figma only showed it for pebble 1.
   - Sending it to the slate is one smooth flight up the phone's rainbow and down the slate's, through the positions of Figma's flipbook frames. Sending the drawing back reverses it.
   - The flight replaces Figma's stepwise frames, which always showed pebble 1.
@@ -161,7 +165,8 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
   - "choose what you share" has a white outline, so the blue button stands off the green.
   - Your pebble (19b) shows that drawing, its prompt, and "today · 3 min · shared with Sam".
   - Sam's pebble (21) shows Sam's drawing in a white box like a kept drawing's (Figma had it on pink), keeps Sam's "S", and drops "only the two of you can see this garden".
-- **Invite** (17, 17s): one "copy link" button; Figma's separate code box (PEB-4821) is hidden. Sam's button reads "invite" (not "pick"), and the "link copied!" note no longer mentions the inbox.
+- **Joining with a code** (16, 16b): "enter an invite code" (white, under "invite someone") pushes in "join a garden": type the code a friend sent (PEB- and four digits; "peb 1234" works too) and "join garden". A code that isn't one, your own code (PEB-4821), or a code while you already share a garden says what's wrong and stays. A friend's code goes on to "share with Sam" (nothing ticked), whose back arrow returns to shared gardens. Any well-formed code joins Sam's garden; there's no server checking codes.
+- **Invite** (17, 17s): once you share a garden with Sam, Sam's row reads "you share a garden" and "open", and opens the garden instead of inviting Sam again. One "copy link" button; Figma's separate code box (PEB-4821) is hidden. Sam's button reads "invite" (not "pick"), and the "link copied!" note no longer mentions the inbox.
 - **My garden** (13) starts empty. Each drawing you **keep** (on 10) becomes a pebble. The drawings are saved on the phone (`pebble-garden.json` in the app's data folder).
   - Each pebble is one of Figma's two garden pebbles, picked at random (sometimes mirrored). The drawing is not on the pebble.
   - The garden is two-dimensional: a sand garden bigger than the screen (`Resources/garden-world.png`, three screens wide and two tall) that you drag in any direction; the picture moves with the pebbles. On the phone you drag; in the Editor you can mouse-drag or use the trackpad.
@@ -174,7 +179,6 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 
 ## Still Wizard-of-Oz / hard-coded
 
-- The prompt is always "draw a muscular butterfly".
 - The big garden picture is a stand-in made from Figma's one-screen garden until the team's art is ready. Figma's sample pebbles (cat loaf, mountains) are gone.
 - A toss from the garden still plays the skip animation ("skipped! … it still counts").
 - Sam and Sam's three pebbles are pretend; Sam's drawing is Figma's sample butterfly. What you share isn't sent anywhere.
@@ -194,6 +198,7 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 | `Runtime/PebbleHifi.cs` | Hi-fi changes applied on top of the generated flow: timer, canvas, drawing preview, my garden, slates, status bar, pebble flight, cairn, Figma layout fixes and hit testing. |
 | `Runtime/PebbleHifi.Milestones.cs`, `.Settings.cs`, `.Flow.cs`, `.Welcome.cs`, `.Shared.cs` | "set a milestone" and the cairn's picture; settings' nudge time and sleep/work quiet hours; "all done?", tap to leave the cairn, the new pebble's halo, the invite pop-up's "done", the toss; the welcome screen's ripple and the first-time tutorial; sharing with Sam. |
 | `Resources/garden-world.png`, `Resources/pond-world.png`, `Editor/PebbleTextureImport.cs`, `../../Tools/makeworld.py`, `../../Tools/makepond.py` | The big garden pictures (my garden, the garden with Sam), their import settings (full size, no rescale), and the scripts that built them. |
+| `Runtime/PebblePrompts.cs`, `Resources/prompts.csv` | The prompt bank: downloads the published Google Sheet, keeps a copy, falls back to the built-in list, and gives each pebble its prompt for the day. |
 | `Runtime/PebbleNudge.cs` | The daily nudge: schedules the iOS notification (Mobile Notifications package), quiet hours, saved settings, "nudge in 5 s". |
 | `Art/HD/` | The team's HD drawings, placed to fit Figma's traced-art frames (see "Hand-drawn art"). |
 | `Runtime/PebbleFigmaArt.cs` | Figma art the importer lost: the slate link glyphs, 19's pebbles and legend, and dashed borders. |

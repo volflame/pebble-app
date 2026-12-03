@@ -17,6 +17,11 @@ namespace Pebble.Prototype
     {
         public const string FlagKey = "pebble.selftest";
         public const string PreviousRoleKey = "pebble.selftest.prevrole";
+        /// <summary>A stand-in prompt bank, so the test can tell the four pebbles' prompts apart.</summary>
+        /// <summary>The bank's longest prompt, to see that a long prompt fits wherever it shows.</summary>
+        const string LongPrompt = "draw your favorite animal celebrating its birthday";
+        static readonly string[] TestPrompts = { "draw a test prompt 1", "draw a test prompt 2", "draw a test prompt 3", "draw a test prompt 4",
+            "draw a test prompt 5", "draw a test prompt 6", "draw a test prompt 7", "draw a test prompt 8" };
 
         public static IEnumerator Run(PebblePrototypePlayer player)
         {
@@ -314,6 +319,25 @@ namespace Pebble.Prototype
                     $"pick a prompt's top fade is brown, not white ({tint})");
                 yield return Shot("pick-a-prompt");
             }
+            // The prompt bank: a published Google Sheet's CSV, then four different prompts a day, one per pebble.
+            {
+                var parsed = PebblePrompts.Parse("\uFEFFid,prompt,notes\r\n1,draw a cat,\r\n2,\"draw a dog, but tiny\",x\r\n3,,\r\n4,Draw a cat,again\n5,\"draw a \"\"brave\"\" snail\",\n");
+                Check(parsed.Count == 3 && parsed[0] == "draw a cat" && parsed[1] == "draw a dog, but tiny" && parsed[2] == "draw a \"brave\" snail",
+                    $"the prompt sheet's CSV reads its 'prompt' column: quoted commas and quotes kept, blanks and repeats dropped ({string.Join(" | ", parsed)})");
+                var plain = PebblePrompts.Parse("Draw a moon\ndraw a sun");
+                Check(plain.Count == 2 && plain[0] == "draw a moon" && plain[1] == "draw a sun", "a sheet with no 'prompt' header uses its first column, lowercased like the app");
+                Check(PebbleHifi.ShortPrompt("draw a muscular butterfly") == "muscular butterfly" && PebbleHifi.ShortPrompt("draw an alien doing a handstand") == "alien doing a handstand"
+                      && PebbleHifi.ShortPrompt("draw your dream house") == "your dream house", "garden captions drop 'draw' and 'a'/'an' from the prompt");
+                Check(PebblePrompts.Parse("<!DOCTYPE html><html>sign in</html>").Count == 0, "Google's sign-in page (sheet not published) gives no prompts");
+                var builtIn = PebblePrompts.Bank.Count;
+                Check(builtIn > 0, $"the app has a prompt bank before any download ({PebblePrompts.Status})");
+                PebblePrompts.Use(TestPrompts, "test");
+                var today = Enumerable.Range(0, 4).Select(i => PebblePrompts.ForPebble(i, phone.Now)).ToList();
+                var tomorrow = Enumerable.Range(0, 4).Select(i => PebblePrompts.ForPebble(i, phone.Now.AddDays(1))).ToList();
+                var later = Enumerable.Range(0, 4).Select(i => PebblePrompts.ForPebble(i, phone.Now.Date.AddHours(23))).ToList();
+                Check(today.Distinct().Count() == 4 && today.SequenceEqual(later) && today.Concat(tomorrow).Distinct().Count() == 8,
+                    $"each pebble hides its own prompt all day, and tomorrow's four are new until the bank runs out ({string.Join(", ", today)})");
+            }
             Tap(phone, "btn: pebble 3", Check);
             yield return Wait(0.8f);
             {
@@ -353,6 +377,9 @@ namespace Pebble.Prototype
             var flight = Time.realtimeSinceStartup - flightStart;
             Check(slate.Board == "07-prompt-on-slate" && flight < 5f, $"the pebble's flight lands on 07 on both devices ({flight:0.0} s)");
             Check(PebbleHifi.Chosen(slate) == 3, "the slate knows which pebble was picked (pebble 3)");
+            var pickedPrompt = PebblePrompts.ForPebble(2, phone.Now);
+            Check(phone.S(PebbleNode.PromptVar) == pickedPrompt && slate.S(PebbleNode.PromptVar) == pickedPrompt,
+                $"picking pebble 3 picks its prompt, and the slate gets it ('{slate.S(PebbleNode.PromptVar)}')");
             yield return Wait(0.5f);
             var holder = Element(slate, "btn: pebble");
             VisualElement art = null;
@@ -368,9 +395,11 @@ namespace Pebble.Prototype
             // 182.1x261.2 have both been seen); 3% still tells pebble 3 (180x260) from 1, 2 and 4.
             Check(showing == 1 && art != null && Mathf.Abs(art.layout.width - 180f) < 6f && Mathf.Abs(art.layout.height - 260f) < 6f,
                 $"the slate's pebble button shows the picked pebble 3 at 180x260 ({showing} shown, {(art == null ? "none" : art.layout.size.ToString())})");
-            Check(FindLabel(slate, l => l.text.StartsWith("draw a")) != null, "the slate shows the prompt for pebble 3 too");
+            Check(FindLabel(slate, l => l.text == pickedPrompt) != null && FindLabel(slate, l => l.text.Contains(PebbleNode.Prompt)) == null,
+                "the slate shows pebble 3's prompt, not Figma's sample");
             Check(FindLabel(slate, l => l.text == "tap anywhere to start drawing") != null, "the slate says to tap anywhere to start");
             yield return Shot("prompt-pebble");
+            yield return LongPromptShot(phone, slate, "long-prompt-slate", Check);
 
             Tap(slate, "tap anywhere to start", Check);
             yield return Until(() => phone.Board == PebbleNode.DrawingBoard && slate.TimerOn, 3f);
@@ -455,8 +484,9 @@ namespace Pebble.Prototype
                     Check(slate.Tool == DrawTool.Pencil && phone.Strokes.Count == 5, $"back to the pencil; undo takes the eraser and the fill back ({phone.Strokes.Count} strokes)");
                 }
             }
-            Check(FindLabel(slate, l => l.text.StartsWith("draw a")) != null, "the slate's drawing screen shows the prompt for pebble 3");
+            Check(FindLabel(slate, l => l.text == pickedPrompt) != null, "the slate's drawing screen shows pebble 3's prompt");
             yield return Shot("drawing");
+            yield return LongPromptShot(phone, slate, "long-prompt-drawing", Check);
 
             slate.Command("timer end");
             yield return Until(() => phone.Board == PebbleNode.TimesUpBoard && slate.Board == phone.Board, 3f);
@@ -484,12 +514,14 @@ namespace Pebble.Prototype
             yield return Wait(0.4f);
             Check(phone.Board == PebbleNode.TimesUpBoard && !phone.TimerOn, "a second extension is refused");
             yield return Shot("times-up-extended");
+            yield return LongPromptShot(phone, slate, "long-prompt-times-up", Check);
 
             Tap(slate, "btn: no, I'm done", Check);
             yield return Until(() => phone.Board == "10-keep-or-toss" && slate.Board == phone.Board, 10f);
             Check(phone.Board == "10-keep-or-toss" && !phone.TimerOn, "done -> send-back chain -> keep or toss, timer stopped");
             yield return Wait(0.6f);
             yield return Shot("keep-or-toss");
+            yield return LongPromptShot(phone, slate, "long-prompt-keep", Check);
 
             Tap(phone, "btn: keep", Check);
             yield return Wait(0.3f);
@@ -537,7 +569,8 @@ namespace Pebble.Prototype
             {
                 // 30 s (3 min short) + 10 s added: a 3-minute timer and a minute extra.
                 var details = FindLabel(phone, l => l.text == caption);
-                var promptLabel = FindLabel(phone, l => l.text == PebbleNode.Prompt);
+                var promptLabel = FindLabel(phone, l => l.text == pickedPrompt);
+                Check(phone.Garden.Count > 0 && phone.Garden[0].prompt == pickedPrompt, "the kept pebble keeps the prompt it was drawn to");
                 var tossIt = Element(phone, "btn: toss it");
                 Check(details != null && caption.EndsWith("3 min timer + 1 min extra") && FindLabel(phone, l => l.text == "today") == null
                       && promptLabel != null && promptLabel.parent == details.parent && promptLabel.worldBound.yMax <= details.worldBound.yMin
@@ -554,6 +587,7 @@ namespace Pebble.Prototype
             yield return Until(() => phone.Board == "05-pick-a-prompt", 3f);
             Check(phone.Board == "05-pick-a-prompt", "after a drawing, 'pick a prompt' starts another the same day");
             Tap(phone, "btn: pebble 1", Check);
+            Check(phone.S(PebbleNode.PromptVar) == PebblePrompts.ForPebble(0, phone.Now), "the next pick, pebble 1, brings pebble 1's prompt");
             yield return Wait(0.6f);
             Tap(phone, "btn: send to slate", Check);
             yield return Until(() => phone.Board == "07-prompt-on-slate" && slate.Board == phone.Board, 10f);
@@ -646,8 +680,10 @@ namespace Pebble.Prototype
                 var off = ground != null ? box.center - ground.contentViewport.worldBound.center : Vector2.one * 999f;
                 Check(ground != null && all.Count > 0 && Mathf.Abs(off.x) < 6f && Mathf.Abs(off.y) < 6f,
                     $"the garden opens with its pebbles centred on the screen ({off.x:0}, {off.y:0} px off)");
-                var left = all.Count(e => e.worldBound.center.x < box.center.x - 1f);
-                var right = all.Count(e => e.worldBound.center.x > box.center.x + 1f);
+                // The two pebble drawings differ in size, so the middle column can sit a few pixels off the box's centre.
+                var slack = all.Count == 0 ? 1f : all.Average(e => e.worldBound.width) * 0.25f;
+                var left = all.Count(e => e.worldBound.center.x < box.center.x - slack);
+                var right = all.Count(e => e.worldBound.center.x > box.center.x + slack);
                 Check(Mathf.Abs(left - right) <= 3, $"the pebbles spread evenly to both sides ({left} left, {right} right)");
             }
             yield return Shot("garden-grown");
@@ -1016,6 +1052,39 @@ namespace Pebble.Prototype
                     $"'invite someone' has a white outline on the green ({invite?.resolvedStyle.borderTopWidth}, {invite?.resolvedStyle.borderTopColor})");
                 yield return Shot("shared-gardens");
             }
+
+            // Joining with a code a friend sent: "enter an invite code" opens "join a garden"; a code that isn't one says
+            // so; a friend's code goes on to choose what to share with Sam, whose back arrow returns to shared gardens.
+            Check(PebbleHifi.NormaliseCode(" peb 1234") == "PEB-1234" && PebbleHifi.CodeProblem("PEB-1234", false) == null
+                  && PebbleHifi.CodeProblem("peb-4821", false) != null && PebbleHifi.CodeProblem("hello", false) != null
+                  && PebbleHifi.CodeProblem("PEB-1234", true) != null,
+                "invite codes are PEB- and four digits, not your own, and not while you already share a garden");
+            Tap(phone, "btn: enter invite code", Check);
+            yield return Wait(0.6f);
+            {
+                var field = FindNamed(phone, "invite code") as TextField;
+                Check(FindNamed(phone, "join a garden page") != null && field != null && FindLabel(phone, l => l.text == "join a garden") != null,
+                    "'enter an invite code' opens 'join a garden', with a box for the code");
+                if (field != null) field.value = "hello";
+                yield return Wait(0.1f);
+                Tap(phone, "btn: join garden", Check);
+                yield return Wait(0.3f);
+                var problem = FindNamed(phone, "invite code problem") as Label;
+                Check(phone.Board == "16-shared-gardens" && problem != null && problem.text.StartsWith("that doesn't look like"),
+                    "a code that isn't one says so, and the page stays");
+                yield return Shot("invite-code");
+                if (field != null) field.value = "peb 1234";
+                yield return Wait(0.1f);
+                Tap(phone, "btn: join garden", Check);
+                yield return Until(() => phone.Board == "20-pick-pebbles-for-Sam--pooled", 3f);
+                Check(phone.Board == "20-pick-pebbles-for-Sam--pooled" && phone.S("share_pick") == string.Empty,
+                    "a friend's code goes on to choose what to share, nothing ticked");
+                yield return Wait(0.4f);
+                Tap(phone, "btn: back", Check);
+                yield return Until(() => phone.Board == "16-shared-gardens", 3f);
+                Check(phone.Board == "16-shared-gardens" && !phone.B("code_entry"), "its back arrow returns to shared gardens");
+                yield return Wait(0.4f);
+            }
             Tap(phone, "btn: invite someone", Check);
             yield return Until(() => phone.Board == "17-invite", 3f);
             yield return Wait(0.4f);
@@ -1115,6 +1184,15 @@ namespace Pebble.Prototype
                 Tap(phone, "btn: choose what you share", Check);
                 yield return Until(() => phone.Board == "20b-pick-pebbles--from-garden", 3f);
                 Check(phone.S("share_pick") == sharedId, "choosing again starts from what you already share");
+                phone.Command("jump 17-invite");
+                yield return Until(() => phone.Board == "17-invite", 3f);
+                yield return Wait(0.4f);
+                Check(FindLabel(phone, l => l.text == "open") != null && FindLabel(phone, l => l.text == "you share a garden") != null
+                      && FindLabel(phone, l => l.text == "invite") == null,
+                    "once you share a garden with Sam, the invite page offers to open it instead of inviting Sam again");
+                Tap(phone, "btn: Sam", Check);
+                yield return Until(() => phone.Board == "19-garden-with-Sam", 3f);
+                Check(phone.Board == "19-garden-with-Sam", "and Sam's row opens the garden");
             }
             phone.Command("jump 04-home");
             yield return Until(() => phone.Board == "04-home" && slate.Board == "04-home", 3f);
@@ -1242,6 +1320,7 @@ namespace Pebble.Prototype
             yield return Wait(0.6f);
             yield return Shot("wizard-slate");
 
+            PebblePrompts.LoadLocal();
             Debug.Log(failures.Count == 0
                 ? "[pebble] selftest PASSED"
                 : $"[pebble] selftest FAILED ({failures.Count}): {string.Join("; ", failures)}");
@@ -1699,6 +1778,40 @@ namespace Pebble.Prototype
         {
             var end = Time.realtimeSinceStartup + timeout;
             for (var frames = 0; !done() && (Time.realtimeSinceStartup < end || frames < 30); frames++) yield return null;
+        }
+
+        /// <summary>A screenshot with the bank's longest prompt in place of the picked one, which then comes back.</summary>
+        static IEnumerator LongPromptShot(PebbleNode phone, PebbleNode slate, string name, Action<bool, string> check)
+        {
+            var picked = phone.S(PebbleNode.PromptVar);
+            phone.Set(PebbleNode.PromptVar, LongPrompt);
+            yield return Wait(0.4f);
+            yield return Shot(name);
+            // Each label showing it stays on its screen and is tall enough for all its lines.
+            var problems = new List<string>();
+            var seen = 0;
+            foreach (var node in new[] { phone, slate })
+                foreach (var v in node.Views)
+                {
+                    var screen = v.Screen.worldBound;
+                    v.Current?.Layer.Query<Label>().ForEach(l =>
+                    {
+                        if (!l.text.Contains(LongPrompt)) return;
+                        for (var p = (VisualElement)l; p != null; p = p.parent)
+                            if (p.resolvedStyle.display == DisplayStyle.None) return;
+                        seen++;
+                        var b = l.worldBound;
+                        var need = l.MeasureTextSize(l.text, l.layout.width, VisualElement.MeasureMode.Exactly, 0f, VisualElement.MeasureMode.Undefined);
+                        var line = l.MeasureTextSize(l.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);
+                        var oneLine = l.resolvedStyle.whiteSpace == WhiteSpace.NoWrap;
+                        if (b.xMin < screen.xMin - 1f || b.xMax > screen.xMax + 1f || (oneLine ? line.x > l.layout.width + 1f : need.y > l.layout.height + 1f))
+                            problems.Add($"{(node == phone ? "phone" : "slate")} {b} needs {need}");
+                    });
+                }
+            check(seen > 0 && problems.Count == 0,
+                $"the longest prompt fits on {name.Replace("long-prompt-", string.Empty)} ({seen} shown{(problems.Count > 0 ? ": " + string.Join("; ", problems) : string.Empty)})");
+            phone.Set(PebbleNode.PromptVar, picked);
+            yield return Wait(0.2f);
         }
 
         static IEnumerator Shot(string name)

@@ -92,6 +92,8 @@ namespace Pebble.Prototype
                 Screen.sleepTimeout = SleepTimeout.NeverSleep;
             }
             Rebuild();
+            // The phone downloads the prompt bank once a launch; the slate gets the picked prompt from the phone.
+            if (Role != PebbleRole.Slate) PebblePrompts.FetchOnce();
         }
 
         void OnDisable() => Teardown();

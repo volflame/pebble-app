@@ -154,6 +154,33 @@ namespace Pebble.Prototype.EditorTools
             EditorApplication.EnterPlaymode();
         }
 
+        /// <summary>Copies the prompt sheet into the app's built-in list (Resources/prompts.csv), used before the phone's first download.</summary>
+        [MenuItem("Pebble/Update Built-in Prompts", false, 21)]
+        public static void UpdateBuiltInPrompts()
+        {
+            const string path = Root + "/Resources/prompts.csv";
+            try
+            {
+                using (var http = new System.Net.Http.HttpClient { Timeout = System.TimeSpan.FromSeconds(15) })
+                {
+                    var csv = http.GetStringAsync(PebblePrompts.SheetUrl).GetAwaiter().GetResult();
+                    var prompts = PebblePrompts.Parse(csv);
+                    if (prompts.Count == 0)
+                    {
+                        Debug.LogError("[pebble] prompts: the sheet has no prompts (is it published as CSV?). Built-in list unchanged.");
+                        return;
+                    }
+                    File.WriteAllText(path, csv);
+                    AssetDatabase.ImportAsset(path);
+                    Debug.Log($"[pebble] prompts: built-in list updated from the sheet ({prompts.Count} prompts).");
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"[pebble] prompts: couldn't download the sheet ({e.GetBaseException().Message}). Built-in list unchanged.");
+            }
+        }
+
         [MenuItem("Pebble/Reset Device Role", false, 20)]
         public static void ResetRole()
         {

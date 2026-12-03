@@ -56,8 +56,10 @@ namespace Pebble.Prototype
         public string PairedSlate { get; private set; }
         /// <summary>The paired slate's device name, kept for when it is out of reach.</summary>
         public string PairedDevice { get; private set; }
-        /// <summary>The prompt every drawing gets for now.</summary>
+        /// <summary>Figma's sample prompt; the hi-fi shows the picked pebble's prompt in its place.</summary>
         public const string Prompt = "draw a muscular butterfly";
+        /// <summary>The picked pebble's prompt: the phone sets it on the pick (PebblePrompts) and the slate gets it with the other variables.</summary>
+        public const string PromptVar = "prompt";
         const string DeviceIdKey = "pebble.deviceid";
         public const string StonesKey = "pebble.stones";
         public const string OldDaysKey = "pebble.days";
@@ -607,7 +609,7 @@ namespace Pebble.Prototype
                 when = Now.ToString("s", CultureInfo.InvariantCulture),
                 minutes = Mathf.Max(1, Mathf.RoundToInt(TimerTotal / (60f * TimerScale()))),
                 timer = TimerSetting,
-                prompt = Prompt,
+                prompt = CurrentPrompt,
                 design = random.Next(2),
                 flip = random.Next(2) == 1,
                 slot = slot
@@ -733,6 +735,16 @@ namespace Pebble.Prototype
 
         /// <summary>Now, plus the wizard's pretend days (drawing dates in the garden).</summary>
         public DateTime Now => DateTime.Now.AddDays(DayOffset);
+
+        /// <summary>The prompt in the pebble picked last, or pebble 1's today before any pick.</summary>
+        public string CurrentPrompt
+        {
+            get
+            {
+                var picked = S(PromptVar);
+                return string.IsNullOrEmpty(picked) ? PebblePrompts.ForPebble(0, Now) : picked;
+            }
+        }
 
         /// <summary>When each drawing was finished (kept or tossed), oldest first: one stone each on the cairn.</summary>
         public static List<string> Stones()

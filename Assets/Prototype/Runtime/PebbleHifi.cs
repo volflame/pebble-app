@@ -234,7 +234,9 @@ namespace Pebble.Prototype
                     foreach (var path in new[] { code, codeGap })
                         if (v.Get(path) is VisualElement e) e.style.display = DisplayStyle.None;
                 }));
-                boards[key].Decorate(new LabelDecorator("pick", (n, _) => "invite"));
+                // Once you share a garden with Sam, Sam's row opens it instead of inviting Sam again.
+                boards[key].Decorate(new LabelDecorator("pick", (n, _) => n.B("has_garden") ? "open" : "invite"));
+                boards[key].Decorate(new LabelDecorator("on pebble · tap to share", (n, figma) => n.B("has_garden") ? "you share a garden" : figma));
                 boards[key].Decorate(new LabelDecorator("or pick someone", (n, _) => "or invite someone already on pebble"));
             }
             boards["17s-link-copied"].Decorate(new LabelDecorator("paste it wherever",
@@ -243,6 +245,16 @@ namespace Pebble.Prototype
             // 2x2 block at the top, and the footer reads "there is no wrong pebble."
             boards["05-pick-a-prompt"].Decorate(new TweakDecorator(true, ZigZagPaths, ZigZag));
             boards["05-pick-a-prompt"].Decorate(new LabelDecorator("no wrong pebble", (n, _) => "there is no wrong pebble."));
+            // Each pebble hides its own prompt for the day (PebblePrompts); picking one sends it to the slate, and
+            // Figma's sample prompt reads the picked one wherever it shows. Kept drawings keep their own prompt (14, 19b, 21).
+            for (var i = 1; i <= 4; i++)
+            {
+                var pebble = i - 1;
+                Before(boards, "05-pick-a-prompt", "btn: pebble " + i,
+                    f => f.Set(PebbleNode.PromptVar, PebblePrompts.ForPebble(pebble, f is PebbleNode n ? n.Now : DateTime.Now)));
+            }
+            foreach (var key in new[] { "07-prompt-on-slate", PebbleNode.DrawingBoard, PebbleNode.TimesUpBoard, "10-keep-or-toss" })
+                boards[key].Decorate(new PromptDecorator());
             // Pick a prompt: the fade behind the title is the ground's brown instead of white.
             int[] promptFade = { 0, 0, 2 };
             boards["05-pick-a-prompt"].Decorate(new TweakDecorator(true, new[] { promptFade }, v =>
@@ -658,8 +670,15 @@ namespace Pebble.Prototype
                    + d.When.ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant() + "\n" + timer;
         }
 
-        static string ShortPrompt(string prompt) =>
-            prompt != null && prompt.StartsWith("draw a ", StringComparison.Ordinal) ? prompt.Substring(7) : prompt;
+        /// <summary>A garden caption's prompt: "draw a muscular butterfly" reads "muscular butterfly", "draw your dream house" "your dream house".</summary>
+        internal static string ShortPrompt(string prompt)
+        {
+            if (string.IsNullOrEmpty(prompt)) return prompt;
+            var p = prompt.Trim();
+            foreach (var lead in new[] { "draw ", "a ", "an " })
+                if (p.StartsWith(lead, StringComparison.OrdinalIgnoreCase)) p = p.Substring(lead.Length);
+            return p;
+        }
 
         static int[] PathOf(Board board, string tapName)
         {
@@ -1036,6 +1055,89 @@ namespace Pebble.Prototype
         }
 
         /// <summary>Sets a phone label (found by how its Figma text starts) from live state and its Figma text.</summary>
+        /// <summary>
+        /// Every label holding Figma's sample prompt (phone or slate, one per pebble variant) shows the picked pebble's
+        /// prompt. A long prompt still fits: the phone's small captions wrap onto more lines (Figma's one-line box is
+        /// only the minimum), and the slate's one-line prompts (07's big one, the top bar's) shrink to fit their room.
+        /// </summary>
+        sealed class PromptDecorator : IBoardDecorator
+        {
+            sealed class Entry
+            {
+                public Label Label;
+                public string Figma;
+                /// <summary>A slate prompt: one line, shrinking to fit.</summary>
+                public bool Fits;
+                /// <summary>Its Figma font size, read once it has a resolved style.</summary>
+                public float Size;
+            }
+
+            public IEnumerable<int[]> Paths
+            {
+                get { yield break; }
+            }
+
+            public void Attach(BoardView v)
+            {
+                var entries = new List<Entry>();
+                foreach (var part in v.IsPhone ? v.Board.PhoneParts : v.Board.SlateParts)
+                    v.Get(part)?.Query<Label>().ForEach(l =>
+                    {
+                        if (!l.text.Contains(PebbleNode.Prompt)) return;
+                        // UXML inline styles don't read back through .style, so the device decides: the slate's
+                        // prompts are Figma's one-line ones, the phone's are wrapping captions.
+                        var e = new Entry { Label = l, Figma = l.text, Fits = !v.IsPhone };
+                        if (e.Fits) l.RegisterCallback<GeometryChangedEvent>(_ => Fit(e));
+                        else
+                        {
+                            var h = l.style.height;
+                            if (h.keyword == StyleKeyword.Undefined && h.value.value > 0f) l.style.minHeight = h.value.value;
+                            l.style.height = StyleKeyword.Auto;
+                        }
+                        entries.Add(e);
+                    });
+                v.Data[this] = entries;
+                Refresh(v);
+            }
+
+            public void Refresh(BoardView v)
+            {
+                if (!v.Data.TryGetValue(this, out var o) || !(o is List<Entry> entries)) return;
+                var prompt = v.Node.CurrentPrompt;
+                foreach (var e in entries)
+                {
+                    e.Label.text = e.Figma.Replace(PebbleNode.Prompt, prompt);
+                    if (e.Fits) Fit(e);
+                }
+            }
+
+            /// <summary>
+            /// Figma's size, or smaller if the text is wider than its room: 90% of a column's width (07), or a top bar's
+            /// width less the timer beside it (08, 09).
+            /// </summary>
+            static void Fit(Entry e)
+            {
+                var l = e.Label;
+                var box = l.parent;
+                var current = l.resolvedStyle.fontSize;
+                if (l.panel == null || box == null || current <= 0f || string.IsNullOrEmpty(l.text)) return;
+                if (e.Size <= 0f) e.Size = current;
+                float room;
+                if (box.resolvedStyle.flexDirection == FlexDirection.Row && box.parent != null)
+                {
+                    var bar = box.parent;
+                    room = bar.contentRect.width;
+                    foreach (var c in bar.Children())
+                        if (c != box && c.resolvedStyle.display != DisplayStyle.None) room -= c.layout.width + 32f;
+                }
+                else room = box.contentRect.width * 0.9f;
+                if (float.IsNaN(room) || room <= 0f) return;
+                var natural = l.MeasureTextSize(l.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x * e.Size / current;
+                var target = natural > room ? Mathf.Floor(e.Size * room / natural) : e.Size;
+                if (Mathf.Abs(target - current) >= 0.5f) l.style.fontSize = target;
+            }
+        }
+
         sealed class LabelDecorator : IBoardDecorator
         {
             readonly string startsWith;
