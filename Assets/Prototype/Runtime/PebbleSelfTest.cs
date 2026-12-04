@@ -650,14 +650,14 @@ namespace Pebble.Prototype
                 "'toss' asks first: 'toss this pebble?'");
             {
                 var back = FindNamed(phone, "confirm back");
-                Check(FindNamed(phone, "confirm cross") == null && back != null && back.childCount > 0 && back[0].resolvedStyle.display != DisplayStyle.None,
-                    "'toss this pebble?' keeps the back arrow, not the ✕");
+                Check(FindNamed(phone, "confirm cross") != null && back != null && back.childCount > 1 && back[0].resolvedStyle.display == DisplayStyle.None,
+                    "'toss this pebble?' cancels with the red ✕ too (no back arrow)");
             }
             yield return Shot("toss-confirm");
             Tap(phone, "btn: confirm back", Check);
             yield return Wait(0.3f);
             Check(phone.Board == "10-keep-or-toss" && FindNamed(phone, "confirm panel") == null && phone.Garden.Count == 1,
-                "the panel's back arrow cancels, staying on keep or toss");
+                "the panel's ✕ cancels, staying on keep or toss");
             Tap(phone, "btn: keep", Check);
             yield return Wait(0.2f);
             Tap(phone, "btn: confirm back", Check);
@@ -760,6 +760,9 @@ namespace Pebble.Prototype
             yield return Until(() => phone.Board == "14-drawing-detail", 3f);
             Tap(phone, "btn: toss it", Check);
             yield return Until(() => phone.Board == "14x-toss---today", 3f);
+            yield return Wait(0.3f);
+            Check(FindNamed(phone, "confirm cross") != null && Pickable(phone, Element(phone, "btn: back")),
+                "the garden's 'toss this pebble?' cancels with the red ✕ too");
             Tap(phone, "btn: confirm toss", Check);
             yield return Wait(0.5f);
             Check(phone.Garden.Count == 19 && phone.Garden.Find(g => g.id == tossed) == null, "tossing a drawing takes its pebble out of the garden");
@@ -856,6 +859,44 @@ namespace Pebble.Prototype
             yield return Wait(0.4f);
             Check(Mathf.Abs(phone.TimerDuration() - 50f) < 0.5f && slate.B("timer5") && phone.B("nudge_off") != nudgeBefore,
                 $"with no slate paired, settings still work: 5 min (short: {phone.TimerDuration():0} s), the daily nudge switch");
+            {
+                // The timer's knob drags: it follows the finger and settles on the nearest length when let go.
+                var three = Element(phone, "btn: 3 min");
+                var five = Element(phone, "btn: 5 min");
+                var ten = Element(phone, "btn: 10 min");
+                var knob = PebbleHifi.TimerChoiceKnob(phone.Views[0].Screen);
+                Check(knob != null && five != null && Mathf.Abs(knob.worldBound.center.x - five.worldBound.center.x) < 2f,
+                    "the drawing timer's white knob sits on the length chosen (5 min)");
+                if (three != null && five != null && ten != null)
+                {
+                    var y = five.worldBound.center.y;
+                    Pointer(five, EventType.MouseDown, new Vector2(five.worldBound.center.x, y));
+                    for (var i = 1; i <= 6; i++)
+                        Pointer(five, EventType.MouseDrag, new Vector2(Mathf.Lerp(five.worldBound.center.x, ten.worldBound.center.x, i / 6f), y));
+                    yield return null;
+                    var mid = knob != null ? knob.worldBound.center.x : 0f;
+                    // Let go a bit past halfway back towards 3 min: it settles on 5 min's neighbour nearest the finger.
+                    var letGo = Mathf.Lerp(five.worldBound.center.x, ten.worldBound.center.x, 0.7f);
+                    Pointer(five, EventType.MouseDrag, new Vector2(letGo, y));
+                    Pointer(five, EventType.MouseUp, new Vector2(letGo, y));
+                    yield return Wait(0.4f);
+                    Check(phone.B("timer10") && !phone.B("timer5") && Mathf.Abs(mid - ten.worldBound.center.x) < 3f
+                          && knob != null && Mathf.Abs(knob.worldBound.center.x - ten.worldBound.center.x) < 2f,
+                        "dragging the knob carries it with the finger; let go nearer 10 min, it settles on 10 min");
+                    Pointer(ten, EventType.MouseDown, new Vector2(ten.worldBound.center.x, y));
+                    var nearThree = Mathf.Lerp(three.worldBound.center.x, five.worldBound.center.x, 0.4f);
+                    for (var i = 1; i <= 6; i++)
+                        Pointer(ten, EventType.MouseDrag, new Vector2(Mathf.Lerp(ten.worldBound.center.x, nearThree, i / 6f), y));
+                    Pointer(ten, EventType.MouseUp, new Vector2(nearThree, y));
+                    yield return Wait(0.4f);
+                    Check(phone.B("timer3") && !phone.B("timer10") && Mathf.Abs(phone.TimerDuration() - 30f) < 0.5f,
+                        "dragged back and let go between 3 and 5 min (nearer 3), it settles on 3 min");
+                    Tap(phone, "btn: 5 min", Check);
+                    yield return Wait(0.4f);
+                    Check(phone.B("timer5") && knob != null && Mathf.Abs(knob.worldBound.center.x - five.worldBound.center.x) < 2f,
+                        "a tap still picks a length, and the knob slides to it");
+                }
+            }
             if (phone.B("nudge_off"))
             {
                 Tap(phone, "switch: daily nudge", Check);
@@ -905,8 +946,10 @@ namespace Pebble.Prototype
             yield return Wait(0.3f);
             var shownNudge = PebbleNudge.Clock(PebbleNudge.NudgeHour(phone), PebbleNudge.MinuteOf(phone, "nudge_minute"));
             Check(!phone.B("nudge_off") && PlayerPrefs.GetString("pebble.settings.nudge_off") == "0" && Shown(nudgeTime)
-                  && FindLabel(phone, l => l.text == shownNudge) != null && FindLabel(phone, l => l.text == "tap the time to edit") != null,
-                $"switching the daily nudge on (saved) shows its time in a box under it ({shownNudge}, tap to edit)");
+                  && FindLabel(phone, l => l.text == shownNudge) != null
+                  && FindLabel(phone, l => l.text == "a reminder each day to make a little time to draw. tap the time to edit.") != null
+                  && FindLabel(phone, l => l.text == "tap the time to edit") == null,
+                $"switching the daily nudge on (saved) shows its time in a box under it, and 'tap the time to edit.' in its description ({shownNudge})");
             Tap(phone, "btn: nudge time", Check);
             yield return Wait(0.3f);
             var hours = FindWheel(phone, "wheel: hour");
@@ -931,6 +974,9 @@ namespace Pebble.Prototype
             Check(phone.S("time_edit") == string.Empty && !Shown(hours), "'done' closes the wheels");
             Tap(phone, "switch: quiet hours", Check);
             yield return Wait(0.3f);
+            Check(FindLabel(phone, l => l.text == "no nudges while you sleep or work. tap a time to edit.") != null
+                  && FindLabel(phone, l => l.text == "tap a time to edit") == null,
+                "quiet hours, switched on, says 'tap a time to edit.' in its description, not under its times");
             Tap(phone, "btn: quiet hours from", Check);
             yield return Wait(0.3f);
             Check(phone.S("time_edit") == "quiet_from" && Shown(hours), "quiet hours, switched on, has a start time that opens the wheels");

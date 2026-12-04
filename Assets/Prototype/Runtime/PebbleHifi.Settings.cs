@@ -9,8 +9,9 @@ namespace Pebble.Prototype
     /// <summary>
     /// Settings (22): everything works with or without a slate (notifications, the timer, the phone prompt); the timer
     /// note no longer contradicts itself; the page scrolls between the header and "connect a new slate". The daily nudge and quiet
-    /// hours start off. Switched on, each shows its time(s) in a white box under it ("tap to edit"); tapping a time opens
-    /// an iOS-style wheel (hour, minute, am/pm) in a sheet from the bottom of the screen.
+    /// hours start off. Switched on, each shows its time(s) in a white box under it ("tap ... to edit" in its description);
+    /// tapping a time opens iOS's own time wheel on the iPhone (<see cref="PebbleNativeTime"/>), and in the Editor an
+    /// iOS-style wheel (hour, minute, am/pm) in a sheet from the bottom of the screen.
     /// </summary>
     public static partial class PebbleHifi
     {
@@ -35,11 +36,30 @@ namespace Pebble.Prototype
             new SettingsTime { Tap = "btn: work hours to", Edit = "work_to", Title = "work ends", Hour = "work_to", Minute = "work_to_minute", DefaultHour = PebbleNudge.DefaultWorkTo },
         };
 
+        /// <summary>
+        /// iPhone: <paramref name="time"/> is set on iOS's own wheel, which writes the time (saved, so the nudge moves with
+        /// it) each time its wheels settle and clears <paramref name="editVar"/> when its sheet closes.
+        /// </summary>
+        static void ShowNativeTime(PebbleNode n, SettingsTime time, string editVar)
+        {
+            PebbleNativeTime.Show(time.Title, PebbleNudge.HourOf(n, time.Hour, time.DefaultHour), PebbleNudge.MinuteOf(n, time.Minute),
+                (hour, minute) =>
+                {
+                    n.Set(time.Hour, hour.ToString(CultureInfo.InvariantCulture));
+                    n.Set(time.Minute, minute.ToString(CultureInfo.InvariantCulture));
+                    PebbleNudge.Save(n);
+                },
+                () =>
+                {
+                    if (n.S(editVar) == time.Edit) n.Set(editVar, string.Empty);
+                });
+        }
+
         static void ApplySettings(Dictionary<string, Board> boards)
         {
             var settings = boards[SettingsKey];
             foreach (var key in new[] { SettingsKey, "22b-slate-settings--not-connected" })
-                boards[key].Decorate(new LabelDecorator("the timer is a hard stop", (n, _) => "when time's up, you can add a minute or two if you need it."));
+                boards[key].Decorate(new LabelDecorator("the timer is a hard stop", (n, _) => "when time’s up you can also add a minute or two if you need it"));
             // The names are just names (Figma's said "quiet hours · 10pm – 8am"); their times are in the box under each.
             settings.Decorate(new LabelDecorator("quiet hours", (n, _) => "quiet hours"));
 
@@ -123,10 +143,10 @@ namespace Pebble.Prototype
                 Scroll(v, page);
 
                 st.NudgeBox = Box(nudgeRow);
-                // One row: "remind me at" over "tap the time to edit", with the time centred beside them.
-                st.NudgeBox.style.paddingTop = 0f;
-                st.NudgeBox.style.paddingBottom = 0f;
-                st.NudgeBox.Add(TimeRow(st, "remind me at", SettingsTimes[0], "tap the time to edit"));
+                // One row: "remind me at" and the time ("tap the time to edit" is in the description above).
+                st.NudgeBox.style.paddingTop = 4f;
+                st.NudgeBox.style.paddingBottom = 4f;
+                st.NudgeBox.Add(TimeRow(st, "remind me at", SettingsTimes[0]));
                 // Two quiet ranges, every day: sleep and work.
                 st.QuietBox = Box(quietRow);
                 st.QuietBox.Add(RangeTitle("sleep", true));
@@ -137,7 +157,6 @@ namespace Pebble.Prototype
                 st.QuietBox.Add(TimeRow(st, "from", SettingsTimes[3]));
                 st.QuietBox.Add(Divider());
                 st.QuietBox.Add(TimeRow(st, "to", SettingsTimes[4]));
-                st.QuietBox.Add(Hint("tap a time to edit"));
 
                 Sheet(v, st, page);
                 v.Data[this] = st;
@@ -158,12 +177,22 @@ namespace Pebble.Prototype
                 var edit = n.S("time_edit");
                 var time = Array.Find(SettingsTimes, t => t.Edit == edit);
                 var open = time != null && (time.Edit == "nudge" ? nudgeOn : quietOn);
-                st.Overlay.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
-                if (!open) st.Editing = null;
+                var native = PebbleNativeTime.Available;
+                st.Overlay.style.display = open && !native ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!open)
+                {
+                    if (st.Editing != null && native) PebbleNativeTime.Close();
+                    st.Editing = null;
+                }
                 else if (st.Editing != time)
                 {
                     // Opening (or switching times): the wheels start at the time it has now.
                     st.Editing = time;
+                    if (native)
+                    {
+                        ShowNativeTime(n, time, "time_edit");
+                        return;
+                    }
                     st.SheetTitle.text = time.Title;
                     var hour = PebbleNudge.HourOf(n, time.Hour, time.DefaultHour);
                     st.Hours.SetIndex((hour + 11) % 12);
@@ -405,11 +434,13 @@ namespace Pebble.Prototype
         {
             public const float RowHeight = 38f;
             public const int VisibleRows = 5;
-            const float Friction = 5f, SnapRate = 14f, MinFlick = 80f, TapSlop = 6f;
+            const float Friction = 5f, SnapRate = 14f, MinFlick = 80f, MaxFlick = 1800f, TapSlop = 6f, FlickWindow = 0.1f;
 
             readonly VisualElement strip;
             readonly List<Label> labels = new List<Label>();
             readonly IVisualElementScheduledItem ticker;
+            // Recent (time, offset) while dragging: the flick speed is taken over the last tenth of a second.
+            readonly List<Vector2> samples = new List<Vector2>();
             float offset, velocity, downY, lastY, lastTime, travel;
             float? snapTo;
             bool dragging;
@@ -493,6 +524,8 @@ namespace Pebble.Prototype
                 travel = 0f;
                 velocity = 0f;
                 lastTime = Time.realtimeSinceStartup;
+                samples.Clear();
+                samples.Add(new Vector2(lastTime, offset));
                 e.StopPropagation();
             }
 
@@ -504,11 +537,11 @@ namespace Pebble.Prototype
                 lastY = y;
                 travel = Mathf.Max(travel, Mathf.Abs(y - downY));
                 var now = Time.realtimeSinceStartup;
-                var dt = Mathf.Max(now - lastTime, 0.0001f);
                 lastTime = now;
                 // Past either end it drags at a third of the speed.
                 offset -= offset < 0f || offset > Max ? dy / 3f : dy;
-                velocity = Mathf.Lerp(velocity, -dy / dt, 0.4f);
+                samples.Add(new Vector2(now, offset));
+                while (samples.Count > 2 && now - samples[1].x > FlickWindow) samples.RemoveAt(0);
                 Layout();
                 e.StopPropagation();
             }
@@ -532,8 +565,17 @@ namespace Pebble.Prototype
                 if (!dragging) return;
                 dragging = false;
                 pointer = -1;
-                // Held still before letting go: no flick.
-                if (Time.realtimeSinceStartup - lastTime > 0.08f) velocity = 0f;
+                // The flick: how far it went over the last tenth of a second. A finger's moves can arrive several to a
+                // frame, and their speed one by one (a distance over almost no time) once sent the wheel to its end.
+                var now = Time.realtimeSinceStartup;
+                velocity = 0f;
+                if (samples.Count > 0 && now - lastTime <= 0.08f)
+                {
+                    var from = samples[0];
+                    var span = now - from.x;
+                    if (span >= 0.02f) velocity = Mathf.Clamp((offset - from.y) / span, -MaxFlick, MaxFlick);
+                }
+                samples.Clear();
                 ticker.Resume();
             }
 

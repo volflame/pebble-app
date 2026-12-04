@@ -207,10 +207,25 @@ namespace Pebble.Prototype
         void BuildDevice(PebbleNode node, bool isPhone)
         {
             nodes.Add(node);
+            if (!Application.isEditor) FitPanel(isPhone ? Board.PhoneSize : Board.SlateSize);
             var view = new PebbleDeviceView(this, node, isPhone, root, false);
             node.Views.Add(view);
             views.Add(view);
             root.RegisterCallback<GeometryChangedEvent>(_ => view.FitInto(root.layout.size));
+        }
+
+        /// <summary>
+        /// On the iPhone or iPad the panel's units are the board's points, so the screen fits at scale 1. Scaled up with
+        /// style.scale instead (about 4x on an iPhone), a scroll view moved its content that many times as far as the
+        /// finger: the gardens and settings scrolled far too fast.
+        /// </summary>
+        void FitPanel(Vector2 size)
+        {
+            var settings = GetComponent<UIDocument>().panelSettings;
+            if (settings == null) return;
+            settings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            settings.screenMatchMode = PanelScreenMatchMode.Shrink;
+            settings.referenceResolution = new Vector2Int(Mathf.RoundToInt(size.x), Mathf.RoundToInt(size.y));
         }
 
         void BuildStage(PebbleNode phoneNode, PebbleNode slateNode)

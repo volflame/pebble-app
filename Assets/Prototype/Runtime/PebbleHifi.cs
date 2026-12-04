@@ -91,8 +91,12 @@ namespace Pebble.Prototype
             var pooled = boards["13c-my-garden--pooled"];
             pooled.Decorate(new PooledDecorator(PathOf(pooled, "thumb: cat loaf")));
 
-            // Tossing a pebble takes it out of the garden.
+            // Tossing a pebble takes it out of the garden. Its "toss this pebble?" cancels with the red ✕, like keep or toss's.
             Before(boards, "14x-toss---today", "btn: confirm toss", f => f.TossKeptDrawing());
+            {
+                var cancel = PathOf(boards["14x-toss---today"], "btn: back");
+                boards["14x-toss---today"].Decorate(new TweakDecorator(true, new[] { cancel }, v => CrossForArrow(v.Get(cancel) as VisualElement)));
+            }
 
             boards["22-slate---timer"].Decorate(new TimerChoiceDecorator(PebbleNodes.Timer3, PebbleNodes.Timer5, PebbleNodes.Timer10));
             boards["22b-slate-settings--not-connected"].Decorate(new TimerChoiceDecorator(PebbleNodes.Timer3NotConnected, PebbleNodes.Timer5NotConnected, PebbleNodes.Timer10NotConnected));
@@ -1260,8 +1264,7 @@ namespace Pebble.Prototype
         /// <summary>
         /// 10: the keep / toss confirmation, a copy of Figma's "toss this pebble?" panel and its veil (14x), shown
         /// while the "confirm" variable is "keep" or "toss". Element(v, 0/1/2) is its cancel button, check, and veil.
-        /// "keep this pebble?" cancels with a red ✕ stone (Resources/x-button.png) beside the check; "toss this
-        /// pebble?" keeps Figma's back arrow, so a ✕ isn't mistaken for "toss".
+        /// Both cancel with a red ✕ stone beside the check, not Figma's back arrow (<see cref="CrossForArrow"/>).
         /// </summary>
         sealed class ConfirmDecorator : IBoardDecorator
         {
@@ -1270,7 +1273,7 @@ namespace Pebble.Prototype
 
             sealed class State
             {
-                public VisualElement Veil, Panel, Back, Yes, Arrow, Cross;
+                public VisualElement Veil, Panel, Back, Yes;
                 public Label Title, Body;
                 public string TossBody;
             }
@@ -1307,17 +1310,7 @@ namespace Pebble.Prototype
                 panel.name = "confirm panel";
                 back.name = "confirm back";
                 yes.name = "confirm yes";
-                // The ✕ matches the check's box (the check's tick rises above it, so the ✕ sits a little low).
-                var cross = new VisualElement { name = "confirm cross", pickingMode = PickingMode.Ignore };
-                var crossArt = Resources.Load<Texture2D>("x-button");
-                if (crossArt != null) cross.style.backgroundImage = new StyleBackground(crossArt);
-                cross.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
-                cross.style.width = 68f;
-                cross.style.height = 66f;
-                cross.style.flexShrink = 0f;
-                cross.style.marginTop = 11f;
-                cross.style.display = DisplayStyle.None;
-                back.Add(cross);
+                CrossForArrow(back);
                 Player?.SetHeadingFont(labels[0]);
                 Player?.SetUiFont(labels[1]);
                 // Left-aligned, as on the garden's "toss this pebble?" (14x).
@@ -1328,11 +1321,7 @@ namespace Pebble.Prototype
                 veil.pickingMode = PickingMode.Position;
                 host.Add(veil);
                 host.Add(panel);
-                v.Data[this] = new State
-                {
-                    Veil = veil, Panel = panel, Back = back, Yes = yes, Arrow = back.childCount > 0 ? back[0] : null, Cross = cross,
-                    Title = labels[0], Body = labels[1], TossBody = labels[1].text
-                };
+                v.Data[this] = new State { Veil = veil, Panel = panel, Back = back, Yes = yes, Title = labels[0], Body = labels[1], TossBody = labels[1].text };
                 Refresh(v);
             }
 
@@ -1344,14 +1333,30 @@ namespace Pebble.Prototype
                 st.Veil.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
                 st.Panel.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!open) return;
-                var keep = choice == "keep";
-                st.Title.text = keep ? "keep this pebble?" : "toss this pebble?";
-                st.Body.text = keep ? KeepBody : st.TossBody;
-                if (st.Arrow != null) st.Arrow.style.display = keep ? DisplayStyle.None : DisplayStyle.Flex;
-                st.Cross.style.display = keep ? DisplayStyle.Flex : DisplayStyle.None;
-                // As tall as the check's button with the ✕, so the two line up; Figma's height with the arrow.
-                st.Back.style.height = keep ? new StyleLength(92f) : new StyleLength(StyleKeyword.Null);
+                st.Title.text = choice == "keep" ? "keep this pebble?" : "toss this pebble?";
+                st.Body.text = choice == "keep" ? KeepBody : st.TossBody;
             }
+        }
+
+        /// <summary>
+        /// A confirmation panel's cancel button (Figma's back arrow, beside a check) shows a red ✕ stone instead
+        /// (Resources/x-button.png), the size of the check's box. The check's tick rises above its box, so the ✕ sits a
+        /// little low, and its button is as tall as the check's so the two line up.
+        /// </summary>
+        static void CrossForArrow(VisualElement back)
+        {
+            if (back == null || back.Q("confirm cross") != null) return;
+            foreach (var c in back.Children()) c.style.display = DisplayStyle.None;
+            var cross = new VisualElement { name = "confirm cross", pickingMode = PickingMode.Ignore };
+            var art = Resources.Load<Texture2D>("x-button");
+            if (art != null) cross.style.backgroundImage = new StyleBackground(art);
+            cross.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
+            cross.style.width = 68f;
+            cross.style.height = 66f;
+            cross.style.flexShrink = 0f;
+            cross.style.marginTop = 11f;
+            back.Add(cross);
+            back.style.height = 92f;
         }
 
         /// <summary>A Figma back arrow (from pick a prompt's header) at the start of a header row that has none.</summary>
@@ -2062,6 +2067,8 @@ namespace Pebble.Prototype
                 public Row Empty;
                 public VisualElement Button;
                 public Label ButtonLabel;
+                /// <summary>Each toggle's description, by toggle.</summary>
+                public readonly Dictionary<int, Label> Notes = new Dictionary<int, Label>();
             }
 
             public SlateSettingsDecorator(int[] card, int[] timerTitle, int[] button, int[][] toggleRows, string[] toggleVars)
@@ -2081,6 +2088,8 @@ namespace Pebble.Prototype
                 "no nudges while you sleep or work.",
                 "the prompt shows on this phone too, not only on the slate"
             };
+            // Added to the nudge's and quiet hours' descriptions while their times show (in a box under them).
+            static readonly string[] ToggleEditHints = { " tap the time to edit.", " tap a time to edit." };
 
             public IEnumerable<int[]> Paths
             {
@@ -2172,6 +2181,7 @@ namespace Pebble.Prototype
                     note.style.marginTop = 2f;
                     SetPicking(note, false);
                     column.Add(note);
+                    st.Notes[i] = note;
                 }
                 v.Data[this] = st;
                 Refresh(v);
@@ -2250,6 +2260,8 @@ namespace Pebble.Prototype
             {
                 if (!(v.Data.TryGetValue(this, out var o) && o is State st)) return;
                 var n = v.Node;
+                foreach (var kv in st.Notes)
+                    kv.Value.text = ToggleNotes[kv.Key] + (kv.Key < ToggleEditHints.Length && On(n, toggleVars[kv.Key]) ? ToggleEditHints[kv.Key] : string.Empty);
                 var mine = n.MySlatesList();
                 var request = n.S("pair_request");
                 var declined = n.S("pair_declined");
@@ -2623,48 +2635,175 @@ namespace Pebble.Prototype
             }
         }
 
-        /// <summary>Phone 22/22b: Figma only drew the "3 min" knob as selected, so draw whichever length is chosen.</summary>
+        /// <summary>Settings' drawing-timer knob (the self-test).</summary>
+        internal static VisualElement TimerChoiceKnob(VisualElement screen) => screen?.Q("timer knob");
+
+        /// <summary>
+        /// Phone 22/22b, the drawing timer (3, 5 or 10 min): a white knob sits on the length chosen (Figma only drew it
+        /// on "3 min"). Tap a length, or drag the knob along: it follows the finger and, let go, settles on the length it
+        /// is nearest. A sideways drag holds the page still; an up-and-down one scrolls it as usual.
+        /// </summary>
         sealed class TimerChoiceDecorator : IBoardDecorator
         {
-            readonly int[] three;
-            readonly int[] five;
-            readonly int[] ten;
+            static readonly string[] TapNames = { "btn: 3 min", "btn: 5 min", "btn: 10 min" };
+            const float Slide = 0.18f, Slop = 6f;
+            readonly int[][] options;
 
-            public TimerChoiceDecorator(int[] three, int[] five, int[] ten)
+            sealed class State
             {
-                this.three = three;
-                this.five = five;
-                this.ten = ten;
+                public VisualElement Row, Knob;
+                public VisualElement[] Buttons;
+                public int Pointer = -1;
+                public Vector2 Down;
+                public bool Decided, Dragging, Placed;
+                // The page, held where it was while the knob is dragged.
+                public ScrollView Page;
+                public Vector2 PageAt;
+                public IVisualElementScheduledItem Hold;
             }
 
-            public IEnumerable<int[]> Paths
+            public TimerChoiceDecorator(int[] three, int[] five, int[] ten) => options = new[] { three, five, ten };
+
+            public IEnumerable<int[]> Paths => options;
+
+            public void Attach(BoardView v)
             {
-                get
+                if (!v.IsPhone) return;
+                var buttons = new VisualElement[options.Length];
+                for (var i = 0; i < options.Length; i++)
+                    if (!((buttons[i] = v.Get(options[i]) as VisualElement) is VisualElement found) || found.parent != buttons[0].parent) return;
+                var st = new State { Row = buttons[0].parent, Buttons = buttons };
+                foreach (var b in buttons)
                 {
-                    yield return three;
-                    yield return five;
-                    yield return ten;
+                    // Figma's own knob inside "3 min" goes; the buttons are just their words over the knob.
+                    if (b.childCount > 0 && !(b[0] is TextElement)) b[0].style.display = DisplayStyle.None;
+                    b.style.backgroundColor = Color.clear;
+                    SetBorder(b.style, 0f, Color.clear, 26f);
                 }
+                var knob = new VisualElement { name = "timer knob", pickingMode = PickingMode.Ignore };
+                knob.style.position = Position.Absolute;
+                knob.style.left = 0f;
+                knob.style.top = 0f;
+                knob.style.backgroundColor = Color.white;
+                SetBorder(knob.style, 3f, Accent, 26f);
+                knob.style.transitionProperty = new List<StylePropertyName> { new StylePropertyName("translate") };
+                knob.style.transitionTimingFunction = new List<EasingFunction> { new EasingFunction(EasingMode.EaseOut) };
+                Animate(knob, 0f);
+                st.Row.Insert(0, knob);
+                st.Knob = knob;
+                st.Row.RegisterCallback<GeometryChangedEvent>(_ => Place(v, st));
+                st.Row.RegisterCallback<PointerDownEvent>(e => Down(st, e), TrickleDown.TrickleDown);
+                st.Row.RegisterCallback<PointerMoveEvent>(e => Move(st, e), TrickleDown.TrickleDown);
+                st.Row.RegisterCallback<PointerUpEvent>(e => Up(v, st, e.pointerId, e.position), TrickleDown.TrickleDown);
+                st.Row.RegisterCallback<PointerCaptureOutEvent>(_ =>
+                {
+                    if (st.Dragging) Up(v, st, st.Pointer, st.Row.LocalToWorld(new Vector2(Center(st.Knob), 0f)));
+                });
+                v.Data[this] = st;
+                Refresh(v);
             }
-
-            public void Attach(BoardView v) => Refresh(v);
 
             public void Refresh(BoardView v)
             {
-                if (!v.IsPhone) return;
-                var five = v.Node.B("timer5");
-                var ten = v.Node.B("timer10");
-                Mark(v.Get(three), !five && !ten);
-                Mark(v.Get(this.five), five);
-                Mark(v.Get(this.ten), ten);
+                if (v.IsPhone && v.Data.TryGetValue(this, out var o) && o is State st) Place(v, st);
             }
 
-            static void Mark(VisualElement e, bool on)
+            static int Chosen(PebbleNode n) => n.B("timer10") ? 2 : n.B("timer5") ? 1 : 0;
+
+            static float Center(VisualElement knob) => knob.parent.resolvedStyle.borderLeftWidth + knob.resolvedStyle.translate.x + knob.layout.width * 0.5f;
+
+            static void Animate(VisualElement knob, float seconds) =>
+                knob.style.transitionDuration = new List<TimeValue> { new TimeValue(seconds, TimeUnit.Second) };
+
+            /// <summary>The knob on the chosen length (sliding there, once it has been placed).</summary>
+            static void Place(BoardView v, State st)
             {
-                if (e == null) return;
-                if (e.childCount > 0 && !(e[0] is TextElement)) e[0].style.display = DisplayStyle.None;
-                e.style.backgroundColor = on ? Color.white : Color.clear;
-                SetBorder(e.style, on ? 3f : 0f, Accent, 26f);
+                if (st.Dragging) return;
+                var b = st.Buttons[Chosen(v.Node)];
+                if (float.IsNaN(b.layout.width) || b.layout.width <= 0f) return;
+                if (st.Placed) Animate(st.Knob, Slide);
+                st.Knob.style.width = b.layout.width;
+                st.Knob.style.height = b.layout.height;
+                // Layout counts from the row's outer edge, an absolute child from inside its border.
+                st.Knob.style.top = b.layout.y - st.Row.resolvedStyle.borderTopWidth;
+                st.Knob.style.translate = new Translate(b.layout.x - st.Row.resolvedStyle.borderLeftWidth, 0f);
+                st.Placed = true;
+            }
+
+            static void Down(State st, PointerDownEvent e)
+            {
+                if (st.Pointer >= 0) return;
+                st.Pointer = e.pointerId;
+                st.Down = st.Row.WorldToLocal(e.position);
+                st.Decided = false;
+                st.Dragging = false;
+            }
+
+            static void Move(State st, PointerMoveEvent e)
+            {
+                if (e.pointerId != st.Pointer) return;
+                var p = st.Row.WorldToLocal(e.position);
+                if (!st.Decided)
+                {
+                    var d = p - st.Down;
+                    if (d.magnitude < Slop) return;
+                    st.Decided = true;
+                    if (Mathf.Abs(d.x) < Mathf.Abs(d.y))
+                    {
+                        // Up and down: the page scrolls.
+                        st.Pointer = -1;
+                        return;
+                    }
+                    st.Dragging = true;
+                    Animate(st.Knob, 0f);
+                    st.Row.CapturePointer(e.pointerId);
+                    // A touch ScrollView keeps following a finger whose pointer a child has captured, so the page is
+                    // held where it was (every move and every frame) until the knob is let go.
+                    st.Page = st.Row.GetFirstAncestorOfType<ScrollView>();
+                    if (st.Page != null)
+                    {
+                        st.PageAt = st.Page.scrollOffset;
+                        st.Hold?.Pause();
+                        st.Hold = st.Page.schedule.Execute(() => HoldPage(st)).Every(0).Until(() => !st.Dragging);
+                    }
+                }
+                if (!st.Dragging) return;
+                e.StopPropagation();
+                HoldPage(st);
+                // The knob's middle follows the finger, between the first and last lengths' middles.
+                var first = st.Buttons[0].layout;
+                var last = st.Buttons[st.Buttons.Length - 1].layout;
+                var x = Mathf.Clamp(p.x, first.center.x, last.center.x);
+                var near = st.Buttons[Nearest(st, x)].layout;
+                st.Knob.style.width = near.width;
+                st.Knob.style.translate = new Translate(x - near.width * 0.5f - st.Row.resolvedStyle.borderLeftWidth, 0f);
+            }
+
+            static void Up(BoardView v, State st, int pointer, Vector2 at)
+            {
+                if (pointer != st.Pointer || pointer < 0) return;
+                st.Pointer = -1;
+                if (!st.Dragging) return;
+                HoldPage(st);
+                st.Dragging = false;
+                if (st.Row.HasPointerCapture(pointer)) st.Row.ReleasePointer(pointer);
+                var i = Nearest(st, st.Row.WorldToLocal(at).x);
+                var tap = v.Board.Taps.FindIndex(t => t.Name == TapNames[i]);
+                if (tap >= 0) v.Node.Tap(v.Board.Key, tap);
+                Place(v, st);
+            }
+
+            static void HoldPage(State st)
+            {
+                if (st.Page != null && st.Page.scrollOffset != st.PageAt) st.Page.scrollOffset = st.PageAt;
+            }
+
+            static int Nearest(State st, float x)
+            {
+                var best = 0;
+                for (var i = 1; i < st.Buttons.Length; i++)
+                    if (Mathf.Abs(st.Buttons[i].layout.center.x - x) < Mathf.Abs(st.Buttons[best].layout.center.x - x)) best = i;
+                return best;
             }
         }
 

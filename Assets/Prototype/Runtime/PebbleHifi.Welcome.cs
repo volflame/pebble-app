@@ -137,6 +137,8 @@ namespace Pebble.Prototype
         sealed class WelcomeRippleDecorator : IBoardDecorator
         {
             const float Seconds = 0.9f, GoAt = 0.62f, Rings = 4f;
+            /// <summary>How much slower than its timings below the ripple plays (1.53 s in all, the tap going on at 1.05 s).</summary>
+            const float Pace = 1.7f;
             static readonly Color Sky = new Color32(0xDD, 0xF3, 0xFC, 0xFF);
             readonly int tapIndex;
 
@@ -178,7 +180,7 @@ namespace Pebble.Prototype
                     var gone = false;
                     overlay.schedule.Execute(() =>
                     {
-                        t = Time.realtimeSinceStartup - started;
+                        t = (Time.realtimeSinceStartup - started) / Pace;
                         overlay.MarkDirtyRepaint();
                         if (!gone && t >= GoAt)
                         {
@@ -649,8 +651,19 @@ namespace Pebble.Prototype
                 var edit = step == 3 ? n.S("welcome_time") : string.Empty;
                 var time = System.Array.Find(SettingsTimes, x => x.Edit == edit);
                 var open = time != null && (time.Edit == "nudge" ? nudgeOn : quietOn);
-                st.Overlay.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
-                if (!open) st.Editing = null;
+                var native = PebbleNativeTime.Available;
+                st.Overlay.style.display = open && !native ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!open)
+                {
+                    if (st.Editing != null && native) PebbleNativeTime.Close();
+                    st.Editing = null;
+                }
+                else if (st.Editing != time && native)
+                {
+                    // iPhone: iOS's own wheel.
+                    st.Editing = time;
+                    ShowNativeTime(n, time, "welcome_time");
+                }
                 else if (st.Editing != time)
                 {
                     st.Editing = time;
