@@ -543,6 +543,8 @@ namespace Pebble.Prototype
         }
 
         static readonly int[][] PickArt = { new[] { 0, 0, 9, 0, 0, 0 }, new[] { 0, 0, 9, 0, 1, 0 }, new[] { 0, 0, 9, 1, 0, 0 }, new[] { 0, 0, 9, 1, 1, 0 } };
+        /// <summary>Figma px of the four pick-a-prompt pebbles (PickArt).</summary>
+        static readonly Vector2[] PickArtSize = { new Vector2(150f, 134f), new Vector2(98f, 150f), new Vector2(104f, 150f), new Vector2(150f, 108f) };
 
         static readonly int[] PickGrid = { 0, 0, 9 }, PickSpacer = { 0, 0, 10 };
         static readonly int[][] PickCells = { new[] { 0, 0, 9, 0, 0 }, new[] { 0, 0, 9, 0, 1 }, new[] { 0, 0, 9, 1, 0 }, new[] { 0, 0, 9, 1, 1 } };
@@ -1831,8 +1833,6 @@ namespace Pebble.Prototype
         sealed class SlatePebbleDecorator : IBoardDecorator
         {
             const float Box = 260f;
-            // Figma px of the pick-a-prompt pebbles (PickArt); on 07 each is scaled to fit the 260 px button.
-            static readonly Vector2[] ArtSize = { new Vector2(150f, 134f), new Vector2(98f, 150f), new Vector2(104f, 150f), new Vector2(150f, 108f) };
             readonly int[] button;
 
             sealed class State
@@ -1866,7 +1866,7 @@ namespace Pebble.Prototype
                 }
                 foreach (var c in b.Children()) c.style.display = c == st.Art ? DisplayStyle.Flex : DisplayStyle.None;
                 if (st.Art == null) return;
-                var size = ArtSize[chosen - 1];
+                var size = PickArtSize[chosen - 1];
                 var k = Mathf.Min(Box / size.x, Box / size.y);
                 st.Art.style.width = size.x * k;
                 st.Art.style.height = size.y * k;

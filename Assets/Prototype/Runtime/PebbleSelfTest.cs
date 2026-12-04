@@ -581,6 +581,15 @@ namespace Pebble.Prototype
             Click(FindNamed(phone, "cairn"));
             yield return Until(() => phone.Board == "11-kept" && slate.Board == phone.Board, 3f);
             Check(phone.Board == "11-kept" && slate.S("days") == "1", $"keep -> cairn -> tap -> kept, with the real count on the slate too ({slate.S("days")})");
+            yield return Wait(0.4f);
+            {
+                var kept = FindNamed(phone, "kept pebble");
+                var blob = kept?.hierarchy.parent;
+                Check(kept != null && kept.userData is int keptChosen && keptChosen == 3 && kept.worldBound.height > 90f
+                      && blob != null && blob.resolvedStyle.unityBackgroundImageTintColor.a == 0f,
+                    $"'added to your garden' shows the pebble picked for the drawing (pebble {kept?.userData}), not the green blob");
+                yield return Shot("kept");
+            }
 
             // My garden: the kept drawing is a pebble (no drawing on it) that takes a real, hit-tested tap and opens the
             // drawing, captioned with when it was drawn.
@@ -1359,8 +1368,8 @@ namespace Pebble.Prototype
             yield return Wait(0.4f);
             Check(FindNamed(phone, "pebble: " + tossed) == null && FindNamed(phone, "pebble: " + firstId) != null, "the tossed drawing's pebble is gone from the garden");
 
-            // Closing and opening the app (a restart) keeps the cairn, the garden shared with Sam, the milestone goal and
-            // the timer; only "erase everything" forgets them.
+            // Closing and opening the app (a restart) keeps the cairn, the milestone goal and the timer; only "erase
+            // everything" forgets them. The garden shared with Sam is forgotten, so a live demo invites Sam each time.
             phone.Set("has_garden", true);
             phone.Set("shared_ids", "kept-a,kept-b");
             phone.Set("milestone_goal", "20");
@@ -1375,9 +1384,10 @@ namespace Pebble.Prototype
             PlayerPrefs.Save();
             phone.Command("restart");
             yield return Wait(0.4f);
-            Check(phone.B("has_garden") && phone.S("shared_ids") == "kept-a,kept-b" && phone.S("milestone_goal") == "20"
+            Check(!phone.B("has_garden") && phone.S("shared_ids") == string.Empty && !PlayerPrefs.HasKey(PebbleNode.KeptPrefix + "has_garden")
+                  && phone.S("milestone_goal") == "20"
                   && phone.B("timer5") && !phone.B("timer3") && phone.S("days") == seeded.Count.ToString() && PebbleNode.Stones().Count == seeded.Count,
-                $"closing and opening the app keeps the stones ({phone.S("days")} of {seeded.Count}), the garden with Sam and what's shared, the milestone goal and the timer");
+                $"closing and opening the app keeps the stones ({phone.S("days")} of {seeded.Count}), the milestone goal and the timer, and forgets the garden with Sam");
             // Stones lost while the garden stayed (older builds cleared them at launch): each kept drawing gets its stone back.
             PlayerPrefs.SetString(PebbleNode.StonesKey, string.Empty);
             PlayerPrefs.Save();

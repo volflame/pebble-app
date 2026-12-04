@@ -66,7 +66,10 @@ namespace Pebble.Prototype
         /// Flow variables kept between launches, like the garden, the cairn and the nudge's settings, until "erase
         /// everything": the timer length, the phone-prompt switch, the milestone goal, and the garden shared with Sam.
         /// </summary>
-        public static readonly string[] KeptVars = { "timer3", "timer5", "timer10", "prompt_on_phone", "milestone_goal", "has_garden", "shared_ids" };
+        public static readonly string[] KeptVars = { "timer3", "timer5", "timer10", "prompt_on_phone", "milestone_goal" };
+        /// <summary>The garden shared with Sam isn't kept, for live demos: each launch invites Sam afresh. Older builds kept
+        /// it under these names; they are cleared at launch.</summary>
+        static readonly string[] NoLongerKept = { "has_garden", "shared_ids" };
         public const string KeptPrefix = "pebble.kept.";
         public const string OldDaysKey = "pebble.days";
         /// <summary>Wizard: days to pretend have passed, so the cairn can grow in one session.</summary>
@@ -560,6 +563,7 @@ namespace Pebble.Prototype
 
         void LoadKept()
         {
+            foreach (var name in NoLongerKept) PlayerPrefs.DeleteKey(KeptPrefix + name);
             foreach (var name in KeptVars)
             {
                 if (!PlayerPrefs.HasKey(KeptPrefix + name)) continue;

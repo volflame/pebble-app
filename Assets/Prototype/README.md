@@ -73,7 +73,7 @@ To open the wizard on a device, **long-press the top-right corner** of the scree
 - **show the welcome again**: clears "pebble.welcomed" and opens the first-time tutorial over home.
 - **nudge in 5 s** (phone, or the Editor): sends the daily nudge now. On the iPhone it's a real notification (lock the phone to see it on the lock screen); in the Editor it slides down as a banner on the phone view.
 - **forget my slates**: clears "my slates" on the phone, as if it had never paired.
-- **erase everything** (tap twice): back to a new install. Every drawing and the garden, the cairn, "my slates", the nudge and quiet-hours settings, the timer length, the phone-prompt switch, the milestone goal and the garden shared with Sam go (all of these are otherwise kept when the app closes), pebble restarts at the welcome screen, and the first-time tutorial follows it, as on a new install. The device's role and phone address stay.
+- **erase everything** (tap twice): back to a new install. Every drawing and the garden, the cairn, "my slates", the nudge and quiet-hours settings, the timer length, the phone-prompt switch and the milestone goal go (all of these are otherwise kept when the app closes), pebble restarts at the welcome screen, and the first-time tutorial follows it, as on a new install. The device's role and phone address stay.
 - **jump to screen**: goes to any board.
 
 ## Matching the Figma layout
@@ -106,11 +106,13 @@ Measured against Figma, 195 of the 207 labels that keep their Figma text sit wit
 - **Home** (01, 01b, 04): "pick a prompt" sits above the four tiles, so the main action comes first. There's no "a few minutes is plenty." under the header. "pick a prompt" is as tall as the other tiles, and the three rows spread evenly between the header and the footer line (the same space above, between and below them).
 - **Milestones** (15, 10c/10d, 12c/12d): the count bubble at the bottom is centred on its own width (Figma's fixed offset assumed the shorter "per day" text), and the big number and "drawings" share a baseline.
   - Milestones are kept between launches, like the garden: closing and opening the app changes nothing. Only **erase everything** clears them.
+  - The garden shared with Sam is *not* kept, for live demos: each launch (or leaving Play mode) starts with no shared garden, so you invite Sam again.
   - **set milestone** (top right of 15) opens "set a milestone": − / + and four quick picks (the next round numbers). The goal stays ahead of the drawings done; "set milestone" saves it, the back arrow leaves without saving. The bubble then reads "next milestone at N", and "milestone reached!" once you get there.
   - The cairn animation (10c/10d, 12c/12d) uses milestones' own picture (15's, whose ground has its ledge lines) instead of Figma's plainer one.
   - After keeping or skipping, the stone lands and the cairn waits: "tap to continue" fades in, and a tap anywhere on the phone (the cairn included) goes on to "added to your garden" (11) or "skipped" (12).
 - **Finishing early** (08): "done!" on the slate (or "done early" on the phone) asks "all done?" on both devices, with the countdown paused. "send it" sends the drawing back along the rainbow; "keep drawing" carries on where the timer was. Time's up (09) already asks, so it doesn't ask again.
 - **See my garden** (11 → 13): the pebble just added has a soft blue halo and a "just added" tag, and the garden scrolls to it. It's for that visit only.
+- **Added to your garden** (11): the pebble you picked for the prompt (05) replaces Figma's green blob, at its pick-a-prompt size.
 - **Link copied** (17s): "done" closes the pop-up, back to the invite page; "copy again" copies the link again and keeps the pop-up open.
 - **The slate starts asleep**: a dark screen with "pebble." and "tap to wake". It doesn't introduce itself to the phone (so the phone doesn't list it) until it's tapped awake, as an iPad does; then it fades to "not connected".
 - **Text colour** (heuristic-evaluation fix): Figma's grey text is black everywhere, phone and slate, unless its background is dark. On the phone, small white text on the sky-blue accent (the home screen's "slate connected" pill, the selected slate card, the small "connect" and "invite" pills) is black too, like Figma's big accent buttons. Dimmed states use opacity, so they still read as dimmed.

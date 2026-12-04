@@ -80,6 +80,51 @@ namespace Pebble.Prototype
 
             // "link copied!": "done" closes the pop-up, back to the invite page under it.
             Replace(boards, "17s-link-copied", "btn: done", f => f.Go("17-invite", 0.2f));
+
+            // "added to your garden": the pebble picked for this drawing instead of Figma's green blob.
+            boards["11-kept"].Decorate(new KeptPebbleDecorator(new[] { 0, 0, 4, 0 }));
+        }
+
+        /// <summary>
+        /// 11, "added to your garden": Figma's green blob gives way to the pebble picked on 05 for this drawing, at its
+        /// pick-a-prompt size, centred and resting on the title like the blob did.
+        /// </summary>
+        sealed class KeptPebbleDecorator : IBoardDecorator
+        {
+            readonly int[] blob;
+
+            public KeptPebbleDecorator(int[] blob) => this.blob = blob;
+
+            public IEnumerable<int[]> Paths
+            {
+                get { yield return blob; }
+            }
+
+            public void Attach(BoardView v) => Refresh(v);
+
+            public void Refresh(BoardView v)
+            {
+                if (!v.IsPhone || !(v.Get(blob) is VisualElement box)) return;
+                var chosen = Chosen(v.Node);
+                var art = box.Q<VisualElement>("kept pebble");
+                if (art != null && art.userData is int shown && shown == chosen) return;
+                art?.RemoveFromHierarchy();
+                box.style.unityBackgroundImageTintColor = Color.clear;
+                box.style.overflow = Overflow.Visible;
+                art = PebbleArt(chosen);
+                if (art == null) return;
+                art.name = "kept pebble";
+                art.userData = chosen;
+                var size = PickArtSize[chosen - 1];
+                var s = art.style;
+                s.width = size.x;
+                s.height = size.y;
+                s.left = Length.Percent(50f);
+                s.top = StyleKeyword.Auto;
+                s.bottom = 0f;
+                s.translate = new Translate(Length.Percent(-50f), 0f);
+                box.Add(art);
+            }
         }
 
         /// <summary>
