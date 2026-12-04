@@ -220,6 +220,10 @@ namespace Pebble.Prototype
                 scroll.style.flexShrink = 1f;
                 scroll.style.flexBasis = 0f;
                 scroll.style.alignSelf = Align.Stretch;
+                // A gap between the scrolling content and "connect a new slate", and room at the end of the content so the
+                // last row scrolls clear of the gap's edge.
+                scroll.style.marginBottom = 16f;
+                scroll.contentContainer.style.paddingBottom = 12f;
                 var moving = new List<VisualElement>();
                 for (var i = from; i < to; i++) moving.Add(page[i]);
                 page.Insert(from, scroll);
@@ -286,12 +290,12 @@ namespace Pebble.Prototype
                 return row;
             }
 
-            /// <summary>"sleep" / "work" over each quiet range.</summary>
+            /// <summary>"sleep" / "work" over each quiet range: section titles, larger than the rows under them.</summary>
             static Label RangeTitle(string text, bool first)
             {
-                var l = Text(text, 19f, true);
-                l.style.marginTop = first ? 8f : 18f;
-                l.style.marginBottom = 0f;
+                var l = Text(text, 23f, true);
+                l.style.marginTop = first ? 10f : 22f;
+                l.style.marginBottom = 2f;
                 return l;
             }
 
@@ -305,8 +309,10 @@ namespace Pebble.Prototype
 
             static VisualElement Divider()
             {
+                // 2 px: the phone view is drawn scaled down, and a 1 px line under a pixel tall showed only where it
+                // landed on a whole pixel (under "work" but not "sleep").
                 var d = new VisualElement();
-                d.style.height = 1f;
+                d.style.height = 2f;
                 d.style.backgroundColor = Rule;
                 return d;
             }

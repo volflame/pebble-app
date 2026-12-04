@@ -49,11 +49,6 @@ namespace Pebble.Prototype
         Button hotspotsButton;
         PebbleWizard wizard;
         float statusAt;
-        /// <summary>Milestones start from 0 each time the app opens (not on every role switch).</summary>
-        static bool stonesReset;
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => stonesReset = false;
         float addressesAt = -100f;
         string addresses = "";
 
@@ -172,11 +167,6 @@ namespace Pebble.Prototype
             if (Application.isMobilePlatform)
                 Screen.orientation = Role == PebbleRole.Slate ? ScreenOrientation.LandscapeLeft : ScreenOrientation.Portrait;
 
-            if (!stonesReset)
-            {
-                stonesReset = true;
-                PebbleNode.ResetStones();
-            }
             foreach (var n in nodes) n.Restart();
             Debug.Log($"[pebble] Running as {Role}.");
             UpdateStatus();

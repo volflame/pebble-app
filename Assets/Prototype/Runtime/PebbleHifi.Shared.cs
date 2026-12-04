@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -17,30 +16,12 @@ namespace Pebble.Prototype
     {
         /// <summary>The drawings ticked on the picker ("share_pick") and the ones shared ("shared_ids"): ids, comma separated.</summary>
         const string SharePickVar = "share_pick", SharedVar = "shared_ids", SharedSelVar = "shared_sel";
-        /// <summary>"join a garden": whether the page is open, the code typed, what's wrong with it, and where "share with
-        /// Sam" was opened from ("code" or "invite", for its back arrow).</summary>
-        const string CodeOpenVar = "code_entry", CodeVar = "invite_code", CodeErrorVar = "code_error", ShareFromVar = "share_from";
-        /// <summary>Your own invite code (Figma 17's).</summary>
-        const string OwnCode = "PEB-4821";
-        static readonly Regex CodePattern = new Regex(@"^PEB-\d{4}$");
+        /// <summary>What "copy link" puts on the clipboard. It opens nothing on purpose (".example" never resolves), and
+        /// nothing in the app takes it back in: there's no joining from a link or a code.</summary>
+        public const string InviteLink = "https://pebble.example/invite/PEB-4821";
 
-        /// <summary>"peb 1234", "PEB1234", " peb-1234 " all read as "PEB-1234".</summary>
-        public static string NormaliseCode(string typed)
-        {
-            var t = (typed ?? string.Empty).ToUpperInvariant().Replace(" ", string.Empty).Replace("-", string.Empty);
-            return t.StartsWith("PEB", StringComparison.Ordinal) ? "PEB-" + t.Substring(3) : t;
-        }
-
-        /// <summary>What's wrong with a typed code, or null when it joins a garden.</summary>
-        public static string CodeProblem(string typed, bool sharing)
-        {
-            var code = NormaliseCode(typed);
-            if (code.Length == 0) return "type the code your friend sent you.";
-            if (!CodePattern.IsMatch(code)) return "that doesn't look like an invite code. they look like PEB-1234.";
-            if (code == OwnCode) return "that's your own code. send it to a friend instead.";
-            if (sharing) return "you already share a garden with Sam.";
-            return null;
-        }
+        /// <summary>Taps run on the phone (the host), so this is the iPhone's clipboard.</summary>
+        static void CopyInviteLink(IFlow f) => GUIUtility.systemCopyBuffer = InviteLink;
 
         static List<string> IdList(string s) =>
             new List<string>((s ?? string.Empty).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
@@ -72,7 +53,6 @@ namespace Pebble.Prototype
             Before(boards, "17-invite", "btn: Sam", f =>
             {
                 f.Set(SharePickVar, string.Empty);
-                f.Set(ShareFromVar, "invite");
             });
             // Once you share a garden with Sam, Sam's row on the invite page opens it instead of inviting Sam again.
             {
@@ -85,43 +65,9 @@ namespace Pebble.Prototype
                 };
             }
 
-            // "enter an invite code" under "invite someone": a page pushes in where you type the code a friend sent you.
-            // A code (PEB- and four digits) joins Sam's garden: pick what to share, as when you invite Sam.
-            foreach (var (key, invite) in new[] { ("16-shared-gardens", new[] { 0, 2, 9 }), ("16b-shared-gardens--list", new[] { 0, 0, 9 }) })
-            {
-                var board = boards[key];
-                var entry = new CodeEntryDecorator(invite, board.PhoneParts[0]);
-                board.Decorate(entry);
-                var part = board.PhoneParts[0];
-                board.After(0f, f =>
-                {
-                    f.Set(CodeOpenVar, false);
-                    f.Set(CodeErrorVar, string.Empty);
-                });
-                board.OnTap("btn: enter invite code", part, v => entry.Element(v, "open"), f =>
-                {
-                    f.Set(CodeVar, string.Empty);
-                    f.Set(CodeErrorVar, string.Empty);
-                    f.Set(CodeOpenVar, true);
-                });
-                board.OnTap("btn: code back", part, v => entry.Element(v, "back"), f => f.Set(CodeOpenVar, false));
-                board.OnTap("btn: join garden", part, v => entry.Element(v, "join"), f =>
-                {
-                    var problem = CodeProblem(f.S(CodeVar), f.B("has_garden"));
-                    f.Set(CodeErrorVar, problem ?? string.Empty);
-                    if (problem != null) return;
-                    f.Set(CodeOpenVar, false);
-                    f.Set(SharePickVar, string.Empty);
-                    f.Set(ShareFromVar, "code");
-                    f.Go("20-pick-pebbles-for-Sam--pooled", 0.25f);
-                });
-            }
-            // "share with Sam" from a code goes back to shared gardens, not to the invite page.
-            Replace(boards, "20-pick-pebbles-for-Sam--pooled", "btn: back", f =>
-            {
-                if (f.S(ShareFromVar) == "code") f.Go(f.B("has_garden") ? "16b-shared-gardens--list" : "16-shared-gardens", 0.25f);
-                else f.Go("17-invite", 0.25f);
-            });
+            // "copy link" and "copy again" really copy the invite link; "copy again" keeps the pop-up open.
+            Before(boards, "17-invite", "btn: copy link", CopyInviteLink);
+            Replace(boards, "17s-link-copied", "btn: copy again", CopyInviteLink);
             Before(boards, "19-garden-with-Sam", "btn: choose what you share", f => f.Set(SharePickVar, f.S(SharedVar)));
             foreach (var key in new[] { "20-pick-pebbles-for-Sam--pooled", "20b-pick-pebbles--from-garden" })
             {
@@ -147,13 +93,42 @@ namespace Pebble.Prototype
                 if (v.Get(hint) is VisualElement h) h.style.display = DisplayStyle.None;
             }));
 
-            // Your pebble in the shared garden: the drawing, its prompt, and when it was drawn.
+            // Your pebble in the shared garden: the drawing, then its prompt and details (date, time of day, timer, shared
+            // with Sam) in a white box like my garden's drawing (14), which grows with a long prompt.
             var yours = boards["19b-your-pebble-in-garden"];
             yours.Decorate(new PreviewDecorator(PebbleNodes.DetailDrawing, n => SharedSelected(n)?.strokes));
             yours.Decorate(new LabelDecorator("draw a muscular butterfly", (n, figma) =>
                 string.IsNullOrEmpty(SharedSelected(n)?.prompt) ? figma : SharedSelected(n).prompt));
             yours.Decorate(new LabelDecorator("3 min · in your garden", (n, figma) =>
-                SharedSelected(n) is PebbleNode.KeptDrawing d ? $"{DayName(d.When, n.Now)} · {d.minutes} min · shared with Sam" : figma));
+                SharedSelected(n) is PebbleNode.KeptDrawing d ? DetailCaption(d) + "\nshared with Sam" : figma));
+            int[] yourPrompt = { 0, 0, 7 }, yourGap = { 0, 0, 8 }, yourCaption = { 0, 0, 9 };
+            yours.Decorate(new TweakDecorator(true, new[] { yourPrompt, yourGap, yourCaption }, v =>
+            {
+                if (v.Get(yourPrompt) is Label p && v.Get(yourCaption) is Label c) DetailBoxDecorator.Wrap(p, v.Get(yourGap), c);
+            }));
+
+            // Sam's pebble: Sam's "S", prompt and line sit in a white box too; the prompt wraps (the box grows) instead of
+            // running off the screen.
+            int[] samText = { 0, 0, 7 }, samPrompt = { 0, 0, 7, 1, 0 }, samLine = { 0, 0, 7, 1, 1 };
+            boards["21-Sam-s-pebble"].Decorate(new TweakDecorator(true, new[] { samText, samPrompt, samLine }, v =>
+            {
+                if (!(v.Get(samText) is VisualElement row)) return;
+                var s = row.style;
+                s.backgroundColor = Color.white;
+                SetBorder(s, 0f, Color.clear, 16f);
+                s.paddingTop = 16f;
+                s.paddingBottom = 16f;
+                s.paddingLeft = 18f;
+                s.paddingRight = 18f;
+                foreach (var path in new[] { samPrompt, samLine })
+                    if (v.Get(path) is Label l)
+                    {
+                        l.style.whiteSpace = WhiteSpace.Normal;
+                        l.style.height = StyleKeyword.Auto;
+                        l.style.alignSelf = Align.Stretch;
+                    }
+                if (v.Get(samPrompt)?.parent is VisualElement words) words.style.flexShrink = 1f;
+            }));
 
             // Sam's pebble: the drawing in a white box like my garden's (Figma had it on Sam's pink), without "only the
             // two of you can see this garden"; Sam's "S" stays.
@@ -280,6 +255,8 @@ namespace Pebble.Prototype
                 if (parent == null) return;
                 var st = new State { Grid = grid, Caption = sample.Q<Label>() };
                 foreach (var c in grid.Children()) c.style.display = DisplayStyle.None;
+                // A card taller than the rest (a long prompt) makes the others in its row as tall.
+                grid.style.alignItems = Align.Stretch;
                 var scroll = new ScrollView(ScrollViewMode.Vertical)
                 {
                     touchScrollBehavior = ScrollView.TouchScrollBehavior.Elastic,
@@ -332,6 +309,7 @@ namespace Pebble.Prototype
                             if (st.Caption != null) CopyText(st.Caption, caption, true);
                             caption.text = $"{DayName(d.When, v.Node.Now)}\n{ShortPrompt(d.prompt)}";
                         }
+                        FitCard(card, card.Q<Label>());
                         card.name = "share: " + d.id;
                         SetPicking(card, true);
                         var id = d.id;
@@ -620,216 +598,6 @@ namespace Pebble.Prototype
                 SetPicking(pebble, true);
                 OnTapOnly(pebble, () => st.Dragged, open);
                 st.Ground.Add(pebble);
-            }
-        }
-
-        /// <summary>
-        /// 16 and 16b: "enter an invite code" (white, under "invite someone") opens "join a garden", a page that pushes in
-        /// from the right like "set a milestone": a box to type the code in, what's wrong with it if anything, and "join
-        /// garden". The code typed is "invite_code"; "code_entry" says whether the page is open; "code_error" is the message.
-        /// </summary>
-        sealed class CodeEntryDecorator : IBoardDecorator
-        {
-            static readonly Color PageColor = new Color32(0xDD, 0xF3, 0xFC, 0xFF);
-            readonly int[] invite, part;
-
-            sealed class State
-            {
-                public VisualElement Open, Page, Back, Join;
-                public TextField Field;
-                public Label Error;
-                public bool Shown;
-            }
-
-            public CodeEntryDecorator(int[] invite, int[] part)
-            {
-                this.invite = invite;
-                this.part = part;
-            }
-
-            public IEnumerable<int[]> Paths
-            {
-                get
-                {
-                    yield return invite;
-                    yield return part;
-                }
-            }
-
-            public VisualElement Element(BoardView v, string which)
-            {
-                if (!(v.Data.TryGetValue(this, out var o) && o is State st)) return null;
-                return which == "open" ? st.Open : which == "back" ? st.Back : which == "join" ? st.Join : null;
-            }
-
-            static Label Text(string text, float size, bool heading)
-            {
-                var l = new Label(text);
-                var s = l.style;
-                s.fontSize = size;
-                s.color = InkColor;
-                s.marginLeft = 0f;
-                s.marginRight = 0f;
-                s.paddingLeft = 0f;
-                s.paddingRight = 0f;
-                s.whiteSpace = WhiteSpace.Normal;
-                if (heading) Player?.SetHeadingFont(l);
-                else Player?.SetUiFont(l);
-                return l;
-            }
-
-            static VisualElement Button(string text, Color fill)
-            {
-                var b = new VisualElement();
-                var s = b.style;
-                s.height = 60f;
-                s.flexShrink = 0f;
-                s.alignSelf = Align.Stretch;
-                s.justifyContent = Justify.Center;
-                s.alignItems = Align.Center;
-                s.backgroundColor = fill;
-                SetBorder(s, 2f, InkColor, 30f);
-                var l = Text(text, 22f, true);
-                l.style.whiteSpace = WhiteSpace.NoWrap;
-                l.pickingMode = PickingMode.Ignore;
-                b.Add(l);
-                return b;
-            }
-
-            public void Attach(BoardView v)
-            {
-                if (!v.IsPhone || !(v.Get(invite) is VisualElement inviteButton) || !(v.Get(part) is VisualElement root)) return;
-                if (!(inviteButton.hierarchy.parent is VisualElement column)) return;
-                var st = new State();
-
-                st.Open = Button("enter an invite code", Color.white);
-                st.Open.name = "btn: enter invite code";
-                st.Open.style.marginTop = 12f;
-                column.hierarchy.Insert(column.hierarchy.IndexOf(inviteButton) + 1, st.Open);
-
-                var page = new VisualElement { name = "join a garden page" };
-                var s = page.style;
-                s.position = Position.Absolute;
-                s.left = 0f;
-                s.top = 0f;
-                s.width = Board.PhoneSize.x;
-                s.height = Board.PhoneSize.y;
-                s.backgroundColor = PageColor;
-                s.paddingLeft = 28f;
-                s.paddingRight = 28f;
-                s.paddingTop = 60f;
-                s.paddingBottom = 36f;
-                s.display = DisplayStyle.None;
-                page.RegisterCallback<ClickEvent>(e => e.StopPropagation());
-
-                var row = new VisualElement();
-                row.style.flexDirection = FlexDirection.Row;
-                row.style.alignItems = Align.Center;
-                row.style.height = 44f;
-                st.Back = CopyOf(v, PathOf(v.Board, "btn: back")) ?? new VisualElement();
-                st.Back.name = "btn: code back";
-                st.Back.style.flexShrink = 0f;
-                row.Add(st.Back);
-                var title = Text("join a garden", 26f, true);
-                title.style.marginLeft = 12f;
-                row.Add(title);
-                page.Add(row);
-
-                var sub = Text("got an invite code from a friend? type it here to join their garden.", 17f, false);
-                sub.style.marginTop = 12f;
-                page.Add(sub);
-
-                st.Field = new TextField { name = "invite code", maxLength = 12 };
-                st.Field.textEdition.placeholder = "PEB-1234";
-                st.Field.keyboardType = TouchScreenKeyboardType.ASCIICapable;
-                st.Field.style.marginTop = 40f;
-                st.Field.style.marginLeft = 0f;
-                st.Field.style.marginRight = 0f;
-                var input = st.Field.Q(className: TextField.inputUssClassName);
-                if (input != null)
-                {
-                    var i = input.style;
-                    i.height = 76f;
-                    i.backgroundColor = Color.white;
-                    SetBorder(i, 2f, InkColor, 20f);
-                    i.fontSize = 36f;
-                    i.color = InkColor;
-                    i.unityTextAlign = TextAnchor.MiddleCenter;
-                    i.letterSpacing = 3f;
-                    Player?.SetHeadingFont(input);
-                }
-                st.Field.RegisterValueChangedCallback(e =>
-                {
-                    v.Node.Set(CodeVar, e.newValue ?? string.Empty);
-                    if (v.Node.S(CodeErrorVar).Length > 0) v.Node.Set(CodeErrorVar, string.Empty);
-                });
-                page.Add(st.Field);
-
-                st.Error = Text(string.Empty, 15f, false);
-                st.Error.name = "invite code problem";
-                st.Error.style.marginTop = 10f;
-                st.Error.style.unityTextAlign = TextAnchor.MiddleCenter;
-                st.Error.style.color = (Color)new Color32(0xB0, 0x30, 0x20, 0xFF);
-                page.Add(st.Error);
-
-                var grow = new VisualElement();
-                grow.style.flexGrow = 1f;
-                page.Add(grow);
-                st.Join = Button("join garden", Accent);
-                st.Join.name = "btn: join garden";
-                page.Add(st.Join);
-
-                root.Add(page);
-                st.Page = page;
-                v.Data[this] = st;
-                Refresh(v);
-            }
-
-            public void Refresh(BoardView v)
-            {
-                if (!(v.Data.TryGetValue(this, out var o) && o is State st)) return;
-                var open = v.Node.B(CodeOpenVar);
-                if (open != st.Shown)
-                {
-                    Slide(st.Page, open, st.Page.panel != null);
-                    st.Shown = open;
-                    if (open) st.Field.schedule.Execute(() => st.Field.Focus()).ExecuteLater(380);
-                    else st.Field.Blur();
-                }
-                var typed = v.Node.S(CodeVar);
-                if (st.Field.value != typed && st.Field.focusController?.focusedElement != st.Field) st.Field.SetValueWithoutNotify(typed);
-                var problem = v.Node.S(CodeErrorVar);
-                st.Error.text = problem;
-                st.Error.style.display = problem.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            }
-
-            /// <summary>The page pushes in from the right, like a new screen, and back out to close.</summary>
-            static void Slide(VisualElement page, bool open, bool animate)
-            {
-                var s = page.style;
-                if (!animate)
-                {
-                    s.display = open ? DisplayStyle.Flex : DisplayStyle.None;
-                    s.translate = new Translate(0f, 0f);
-                    return;
-                }
-                s.transitionProperty = new List<StylePropertyName> { new StylePropertyName("translate") };
-                s.transitionDuration = new List<TimeValue> { new TimeValue(0.35f, TimeUnit.Second) };
-                s.transitionTimingFunction = new List<EasingFunction> { new EasingFunction(EasingMode.EaseOutCubic) };
-                if (open)
-                {
-                    s.translate = new Translate(Board.PhoneSize.x, 0f);
-                    s.display = DisplayStyle.Flex;
-                    page.schedule.Execute(() => page.style.translate = new Translate(0f, 0f)).ExecuteLater(20);
-                }
-                else
-                {
-                    s.translate = new Translate(Board.PhoneSize.x, 0f);
-                    page.schedule.Execute(() =>
-                    {
-                        if (page.style.translate.value.x.value > 1f) page.style.display = DisplayStyle.None;
-                    }).ExecuteLater(400);
-                }
             }
         }
     }

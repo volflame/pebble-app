@@ -1927,6 +1927,20 @@ namespace Pebble.Prototype
                 t.style.alignSelf = Align.Center;
                 t.style.marginLeft = 0f;
 
+                Wrap(p, v.Get(gap), c);
+            }
+
+            public void Refresh(BoardView v) { }
+
+            /// <summary>
+            /// Puts a drawing's prompt, the gap under it and its caption into a white, round-cornered box where the prompt
+            /// was. Figma's one-line text boxes become auto height, so the box grows with a long prompt (14, and the
+            /// shared garden's 19b).
+            /// </summary>
+            public static VisualElement Wrap(Label prompt, VisualElement gap, Label caption)
+            {
+                var page = prompt.parent;
+                if (page == null || caption.parent != page) return null;
                 var box = new VisualElement { name = "detail box", pickingMode = PickingMode.Ignore };
                 box.style.alignSelf = Align.Stretch;
                 box.style.flexShrink = 0f;
@@ -1936,15 +1950,14 @@ namespace Pebble.Prototype
                 box.style.paddingBottom = PadY;
                 box.style.paddingLeft = PadX;
                 box.style.paddingRight = PadX;
-                page.Insert(page.IndexOf(p), box);
-                box.Add(p);
-                if (v.Get(gap) is VisualElement g && g.parent == page) box.Add(g);
-                box.Add(c);
-                p.style.height = StyleKeyword.Auto;
-                c.style.height = StyleKeyword.Auto;
+                page.Insert(page.IndexOf(prompt), box);
+                box.Add(prompt);
+                if (gap != null && gap.parent == page) box.Add(gap);
+                box.Add(caption);
+                prompt.style.height = StyleKeyword.Auto;
+                caption.style.height = StyleKeyword.Auto;
+                return box;
             }
-
-            public void Refresh(BoardView v) { }
         }
 
         /// <summary>
@@ -2088,8 +2101,8 @@ namespace Pebble.Prototype
                 "no nudges while you sleep or work.",
                 "the prompt shows on this phone too, not only on the slate"
             };
-            // Added to the nudge's and quiet hours' descriptions while their times show (in a box under them).
-            static readonly string[] ToggleEditHints = { " tap the time to edit.", " tap a time to edit." };
+            // Added to the nudge's and quiet hours' descriptions, on a line of their own, while their times show (in a box under them).
+            static readonly string[] ToggleEditHints = { "\ntap the time to edit.", "\ntap a time to edit." };
 
             public IEnumerable<int[]> Paths
             {
@@ -3284,6 +3297,8 @@ namespace Pebble.Prototype
                 if (parent == null) return;
                 var st = new State { Grid = grid, Caption = sample.Q<Label>() };
                 foreach (var c in grid.Children()) c.style.display = DisplayStyle.None;
+                // A card taller than the rest (a long prompt) makes the others in its row as tall.
+                grid.style.alignItems = Align.Stretch;
                 var scroll = new ScrollView(ScrollViewMode.Vertical)
                 {
                     touchScrollBehavior = ScrollView.TouchScrollBehavior.Elastic,
@@ -3334,6 +3349,7 @@ namespace Pebble.Prototype
                         if (st.Caption != null) CopyText(st.Caption, caption, true);
                         caption.text = $"{DayName(d.When, v.Node.Now)}\n{ShortPrompt(d.prompt)}";
                     }
+                    FitCard(card, card.Q<Label>());
                     card.name = "card: " + d.id;
                     SetPicking(card, true);
                     var id = d.id;
@@ -3348,6 +3364,18 @@ namespace Pebble.Prototype
                 foreach (var g in v.Board.Gaps)
                     if (v.Get(g.Path) == st.Grid) ApplyGap(st.Grid, g);
             }
+        }
+
+        /// <summary>
+        /// A garden card copied from Figma's fixed 166 px one: at least that tall, but taller when a long prompt wraps, so
+        /// the caption never runs out of the bottom of the card.
+        /// </summary>
+        static void FitCard(VisualElement card, Label caption)
+        {
+            var h = card.style.height;
+            if (h.keyword == StyleKeyword.Undefined) card.style.minHeight = h.value;
+            card.style.height = StyleKeyword.Auto;
+            if (caption != null) caption.style.height = StyleKeyword.Auto;
         }
 
         /// <summary>A one-off layout change on one device's side of a board.</summary>

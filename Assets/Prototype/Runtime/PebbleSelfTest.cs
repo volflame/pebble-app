@@ -43,7 +43,7 @@ namespace Pebble.Prototype
 
             for (var t = 0f; t < 6f && !slate.Connected; t += Time.unscaledDeltaTime) yield return null;
             Check(slate.Connected && phone.Connected, "slate connects to the phone over TCP");
-            Check(phone.S("days") == "0", $"milestones start from 0 when the app opens ({phone.S("days")})");
+            Check(phone.S("days") == PebbleNode.Stones().Count.ToString(), $"milestones are the stones kept on this device, not reset at launch ({phone.S("days")})");
             Check(PebbleNudge.FireTime(10 * 60, true, (22 * 60, 8 * 60), (9 * 60, 17 * 60)) == 17 * 60
                   && PebbleNudge.FireTime(23 * 60, true, (22 * 60, 8 * 60), (8 * 60, 17 * 60)) == 17 * 60
                   && PebbleNudge.FireTime(19 * 60, true, (22 * 60, 8 * 60), (9 * 60, 17 * 60)) == 19 * 60
@@ -85,8 +85,13 @@ namespace Pebble.Prototype
             var savedNudgePrefs = new Dictionary<string, string>();
             foreach (var k in PebbleNudge.SavedKeys)
                 savedNudgePrefs[k] = PlayerPrefs.HasKey("pebble.settings." + k) ? PlayerPrefs.GetString("pebble.settings." + k) : null;
-            // First time: the tutorial shows over home after the welcome screen.
+            var savedKept = new Dictionary<string, string>();
+            foreach (var k in PebbleNode.KeptVars)
+                savedKept[k] = PlayerPrefs.HasKey(PebbleNode.KeptPrefix + k) ? PlayerPrefs.GetString(PebbleNode.KeptPrefix + k) : null;
+            // First time: the tutorial shows over home after the welcome screen. The test starts from the defaults (its own
+            // taps set the timer, the shared garden and the rest; this machine's are put back after).
             PlayerPrefs.DeleteKey(PebbleHifi.WelcomedKey);
+            PebbleNode.ForgetKept();
             phone.Command("restart");
             phone.Command("day clear");
             phone.Command("slates forget");
@@ -947,9 +952,9 @@ namespace Pebble.Prototype
             var shownNudge = PebbleNudge.Clock(PebbleNudge.NudgeHour(phone), PebbleNudge.MinuteOf(phone, "nudge_minute"));
             Check(!phone.B("nudge_off") && PlayerPrefs.GetString("pebble.settings.nudge_off") == "0" && Shown(nudgeTime)
                   && FindLabel(phone, l => l.text == shownNudge) != null
-                  && FindLabel(phone, l => l.text == "a reminder each day to make a little time to draw. tap the time to edit.") != null
+                  && FindLabel(phone, l => l.text == "a reminder each day to make a little time to draw.\ntap the time to edit.") != null
                   && FindLabel(phone, l => l.text == "tap the time to edit") == null,
-                $"switching the daily nudge on (saved) shows its time in a box under it, and 'tap the time to edit.' in its description ({shownNudge})");
+                $"switching the daily nudge on (saved) shows its time in a box under it, and 'tap the time to edit.' on its own line in its description ({shownNudge})");
             Tap(phone, "btn: nudge time", Check);
             yield return Wait(0.3f);
             var hours = FindWheel(phone, "wheel: hour");
@@ -974,9 +979,9 @@ namespace Pebble.Prototype
             Check(phone.S("time_edit") == string.Empty && !Shown(hours), "'done' closes the wheels");
             Tap(phone, "switch: quiet hours", Check);
             yield return Wait(0.3f);
-            Check(FindLabel(phone, l => l.text == "no nudges while you sleep or work. tap a time to edit.") != null
+            Check(FindLabel(phone, l => l.text == "no nudges while you sleep or work.\ntap a time to edit.") != null
                   && FindLabel(phone, l => l.text == "tap a time to edit") == null,
-                "quiet hours, switched on, says 'tap a time to edit.' in its description, not under its times");
+                "quiet hours, switched on, says 'tap a time to edit.' on its own line in its description, not under its times");
             Tap(phone, "btn: quiet hours from", Check);
             yield return Wait(0.3f);
             Check(phone.S("time_edit") == "quiet_from" && Shown(hours), "quiet hours, switched on, has a start time that opens the wheels");
@@ -1140,38 +1145,8 @@ namespace Pebble.Prototype
                 yield return Shot("shared-gardens");
             }
 
-            // Joining with a code a friend sent: "enter an invite code" opens "join a garden"; a code that isn't one says
-            // so; a friend's code goes on to choose what to share with Sam, whose back arrow returns to shared gardens.
-            Check(PebbleHifi.NormaliseCode(" peb 1234") == "PEB-1234" && PebbleHifi.CodeProblem("PEB-1234", false) == null
-                  && PebbleHifi.CodeProblem("peb-4821", false) != null && PebbleHifi.CodeProblem("hello", false) != null
-                  && PebbleHifi.CodeProblem("PEB-1234", true) != null,
-                "invite codes are PEB- and four digits, not your own, and not while you already share a garden");
-            Tap(phone, "btn: enter invite code", Check);
-            yield return Wait(0.6f);
-            {
-                var field = FindNamed(phone, "invite code") as TextField;
-                Check(FindNamed(phone, "join a garden page") != null && field != null && FindLabel(phone, l => l.text == "join a garden") != null,
-                    "'enter an invite code' opens 'join a garden', with a box for the code");
-                if (field != null) field.value = "hello";
-                yield return Wait(0.1f);
-                Tap(phone, "btn: join garden", Check);
-                yield return Wait(0.3f);
-                var problem = FindNamed(phone, "invite code problem") as Label;
-                Check(phone.Board == "16-shared-gardens" && problem != null && problem.text.StartsWith("that doesn't look like"),
-                    "a code that isn't one says so, and the page stays");
-                yield return Shot("invite-code");
-                if (field != null) field.value = "peb 1234";
-                yield return Wait(0.1f);
-                Tap(phone, "btn: join garden", Check);
-                yield return Until(() => phone.Board == "20-pick-pebbles-for-Sam--pooled", 3f);
-                Check(phone.Board == "20-pick-pebbles-for-Sam--pooled" && phone.S("share_pick") == string.Empty,
-                    "a friend's code goes on to choose what to share, nothing ticked");
-                yield return Wait(0.4f);
-                Tap(phone, "btn: back", Check);
-                yield return Until(() => phone.Board == "16-shared-gardens", 3f);
-                Check(phone.Board == "16-shared-gardens" && !phone.B("code_entry"), "its back arrow returns to shared gardens");
-                yield return Wait(0.4f);
-            }
+            Check(FindNamed(phone, "btn: enter invite code") == null && FindLabel(phone, l => l.text == "enter an invite code") == null,
+                "shared gardens has just 'invite someone', no 'enter an invite code'");
             Tap(phone, "btn: invite someone", Check);
             yield return Until(() => phone.Board == "17-invite", 3f);
             yield return Wait(0.4f);
@@ -1180,12 +1155,21 @@ namespace Pebble.Prototype
             Check(FindLabel(phone, l => l.text == "invite") != null && FindLabel(phone, l => l.text == "pick") == null
                   && FindLabel(phone, l => l.text == "or invite someone already on pebble") != null, "Sam's button says 'invite', not 'pick'");
             yield return Shot("invite");
+            // "copy link" really copies (this machine's clipboard is put back after).
+            var clipboard = GUIUtility.systemCopyBuffer;
+            GUIUtility.systemCopyBuffer = string.Empty;
             Tap(phone, "btn: copy link", Check);
             yield return Until(() => phone.Board == "17s-link-copied", 3f);
             yield return Wait(0.4f);
+            Check(GUIUtility.systemCopyBuffer == PebbleHifi.InviteLink, $"'copy link' puts the invite link on the phone's clipboard ({GUIUtility.systemCopyBuffer})");
             Check(FindLabel(phone, l => l.text.Contains("inbox")) == null && FindLabel(phone, l => l.text.StartsWith("PEB-")) == null,
                 "'link copied!' doesn't mention the inbox or show a code");
             yield return Shot("link-copied");
+            GUIUtility.systemCopyBuffer = string.Empty;
+            Tap(phone, "btn: copy again", Check);
+            yield return Wait(0.4f);
+            Check(phone.Board == "17s-link-copied" && GUIUtility.systemCopyBuffer == PebbleHifi.InviteLink, "'copy again' copies it again and the pop-up stays");
+            GUIUtility.systemCopyBuffer = clipboard;
             Tap(phone, "btn: done", Check);
             yield return Until(() => phone.Board == "17-invite", 3f);
             Check(phone.Board == "17-invite", "'done' on 'link copied!' just closes the pop-up");
@@ -1354,6 +1338,11 @@ namespace Pebble.Prototype
                     if (kv.Value == null) PlayerPrefs.DeleteKey("pebble.settings." + kv.Key);
                     else PlayerPrefs.SetString("pebble.settings." + kv.Key, kv.Value);
                 }
+                foreach (var kv in savedKept)
+                {
+                    if (kv.Value == null) PlayerPrefs.DeleteKey(PebbleNode.KeptPrefix + kv.Key);
+                    else PlayerPrefs.SetString(PebbleNode.KeptPrefix + kv.Key, kv.Value);
+                }
                 PlayerPrefs.Save();
             }
             RestorePrefs();
@@ -1370,6 +1359,34 @@ namespace Pebble.Prototype
             yield return Wait(0.4f);
             Check(FindNamed(phone, "pebble: " + tossed) == null && FindNamed(phone, "pebble: " + firstId) != null, "the tossed drawing's pebble is gone from the garden");
 
+            // Closing and opening the app (a restart) keeps the cairn, the garden shared with Sam, the milestone goal and
+            // the timer; only "erase everything" forgets them.
+            phone.Set("has_garden", true);
+            phone.Set("shared_ids", "kept-a,kept-b");
+            phone.Set("milestone_goal", "20");
+            phone.Set("timer3", false);
+            phone.Set("timer5", true);
+            phone.Set("timer10", false);
+            // A stone for each drawing in the garden and two tossed ones, as finished drawings leave them.
+            var stamp = phone.Now.ToString("s", System.Globalization.CultureInfo.InvariantCulture);
+            var seeded = new List<string>();
+            for (var i = 0; i < phone.Garden.Count + 2; i++) seeded.Add(stamp);
+            PlayerPrefs.SetString(PebbleNode.StonesKey, string.Join(",", seeded));
+            PlayerPrefs.Save();
+            phone.Command("restart");
+            yield return Wait(0.4f);
+            Check(phone.B("has_garden") && phone.S("shared_ids") == "kept-a,kept-b" && phone.S("milestone_goal") == "20"
+                  && phone.B("timer5") && !phone.B("timer3") && phone.S("days") == seeded.Count.ToString() && PebbleNode.Stones().Count == seeded.Count,
+                $"closing and opening the app keeps the stones ({phone.S("days")} of {seeded.Count}), the garden with Sam and what's shared, the milestone goal and the timer");
+            // Stones lost while the garden stayed (older builds cleared them at launch): each kept drawing gets its stone back.
+            PlayerPrefs.SetString(PebbleNode.StonesKey, string.Empty);
+            PlayerPrefs.Save();
+            phone.Command("restart");
+            yield return Wait(0.4f);
+            Check(phone.Garden.Count > 0 && phone.S("days") == phone.Garden.Count.ToString() && PebbleNode.Stones().Count == phone.Garden.Count
+                  && PebbleNode.Stones().Contains(phone.Garden[0].when),
+                $"a garden whose stones were lost gets one back per drawing, dated when it was kept ({phone.S("days")} for {phone.Garden.Count})");
+
             // The wizard's "erase everything": a new install again (this machine's own data is put back after).
             phone.Command("erase everything");
             yield return Until(() => phone.Board == "00-loading" && slate.Board == "00-loading", 3f);
@@ -1377,8 +1394,9 @@ namespace Pebble.Prototype
             Check(phone.Garden.Count == 0 && phone.S("days") == "0" && phone.Board == "00-loading" && slate.Board == "00-loading"
                   && phone.B("nudge_off") && phone.B("quiet_hours_off") && !PlayerPrefs.HasKey(PebbleNode.StonesKey)
                   && !PlayerPrefs.HasKey(PebbleNode.MySlatesKey) && PebbleNode.MySlates().Count == 0 && !PlayerPrefs.HasKey(PebbleHifi.WelcomedKey)
-                  && !PlayerPrefs.HasKey("pebble.settings.nudge_off"),
-                "the wizard's 'erase everything' goes back to a new install: no drawings, stones, slates or settings");
+                  && !PlayerPrefs.HasKey("pebble.settings.nudge_off") && Array.TrueForAll(PebbleNode.KeptVars, k => !PlayerPrefs.HasKey(PebbleNode.KeptPrefix + k))
+                  && !phone.B("has_garden"),
+                "the wizard's 'erase everything' goes back to a new install: no drawings, stones, slates, settings or shared garden");
             Tap(phone, "tap anywhere", Check);
             yield return Until(() => phone.Board != "00-loading", 3f);
             yield return Wait(0.4f);

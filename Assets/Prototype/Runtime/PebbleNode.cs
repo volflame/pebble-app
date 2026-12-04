@@ -62,6 +62,12 @@ namespace Pebble.Prototype
         public const string PromptVar = "prompt";
         const string DeviceIdKey = "pebble.deviceid";
         public const string StonesKey = "pebble.stones";
+        /// <summary>
+        /// Flow variables kept between launches, like the garden, the cairn and the nudge's settings, until "erase
+        /// everything": the timer length, the phone-prompt switch, the milestone goal, and the garden shared with Sam.
+        /// </summary>
+        public static readonly string[] KeptVars = { "timer3", "timer5", "timer10", "prompt_on_phone", "milestone_goal", "has_garden", "shared_ids" };
+        public const string KeptPrefix = "pebble.kept.";
         public const string OldDaysKey = "pebble.days";
         /// <summary>Wizard: days to pretend have passed, so the cairn can grow in one session.</summary>
         public int DayOffset;
@@ -159,8 +165,10 @@ namespace Pebble.Prototype
             Vars["prompt_on_phone"] = false;
             // The nudge time, quiet hours and their switches are kept between launches (the phone schedules the nudge).
             if (Mode != Kind.Client) PebbleNudge.Load(Vars);
+            if (Mode != Kind.Client) LoadKept();
             // Milestones count the drawings actually finished (stored on this device), not Figma's sample "2".
             // Figma calls the count "days"; it is one per drawing now.
+            if (Mode != Kind.Client) GiveGardenItsStones();
             Vars["days"] = Stones().Count.ToString();
             Vars["stone_new"] = false;
             // Whether this drawing already had its one extension.
@@ -338,6 +346,7 @@ namespace Pebble.Prototype
                     PlayerPrefs.DeleteKey(PebbleHifi.WelcomedKey);
                     PlayerPrefs.Save();
                     PebbleNudge.Forget();
+                    ForgetKept();
                     DayOffset = 0;
                     redo.Clear();
                     ClearGarden();
@@ -369,6 +378,7 @@ namespace Pebble.Prototype
         {
             Vars[name] = value;
             dirty = true;
+            Keep(name);
             // Pairing binds the flow to the slate selected on the connect screen.
             if (name != "paired") return;
             PairedSlate = value ? SelectedSlate ?? (Slates.Count > 0 ? Slates[0].Id : null) : null;
@@ -419,14 +429,6 @@ namespace Pebble.Prototype
                 Slates.Add(new SlateInfo { Id = "local", Device = "simulated slate", Battery = SystemInfo.batteryLevel });
             if (Mode == Kind.Client && Connected) SayHello(Time.realtimeSinceStartup);
             dirty = true;
-        }
-
-        /// <summary>Milestones start from 0 each time the app opens.</summary>
-        public static void ResetStones()
-        {
-            PlayerPrefs.DeleteKey(StonesKey);
-            PlayerPrefs.DeleteKey(OldDaysKey);
-            PlayerPrefs.Save();
         }
 
         /// <summary>
@@ -543,6 +545,35 @@ namespace Pebble.Prototype
         {
             Vars[name] = value;
             dirty = true;
+            Keep(name);
+        }
+
+        /// <summary>Saves a kept variable when it changes (on the phone, or the app on one device; a slate follows the phone).</summary>
+        void Keep(string name)
+        {
+            if (Mode == Kind.Client || Array.IndexOf(KeptVars, name) < 0 || !Vars.TryGetValue(name, out var v)) return;
+            var saved = v is bool b ? (b ? "b:1" : "b:0") : "s:" + (v ?? string.Empty);
+            if (PlayerPrefs.GetString(KeptPrefix + name, null) == saved) return;
+            PlayerPrefs.SetString(KeptPrefix + name, saved);
+            PlayerPrefs.Save();
+        }
+
+        void LoadKept()
+        {
+            foreach (var name in KeptVars)
+            {
+                if (!PlayerPrefs.HasKey(KeptPrefix + name)) continue;
+                var saved = PlayerPrefs.GetString(KeptPrefix + name);
+                if (saved.StartsWith("b:", StringComparison.Ordinal)) Vars[name] = saved == "b:1";
+                else if (saved.StartsWith("s:", StringComparison.Ordinal)) Vars[name] = saved.Substring(2);
+            }
+        }
+
+        /// <summary>Forgets the kept variables ("erase everything").</summary>
+        public static void ForgetKept()
+        {
+            foreach (var name in KeptVars) PlayerPrefs.DeleteKey(KeptPrefix + name);
+            PlayerPrefs.Save();
         }
 
         public void Go(string boardKey, float fadeSeconds)
@@ -763,6 +794,26 @@ namespace Pebble.Prototype
             foreach (var t in PlayerPrefs.GetString(StonesKey, string.Empty).Split(','))
                 if (t.Length > 0) stones.Add(t);
             return stones;
+        }
+
+        /// <summary>Every drawing in my garden was finished, so it has a stone. Stones used to be cleared at each launch while
+        /// the garden stayed, leaving kept drawings without theirs: this gives them back, dated when each was kept.</summary>
+        void GiveGardenItsStones()
+        {
+            var stones = Stones();
+            var missing = Garden.Count - stones.Count;
+            if (missing <= 0) return;
+            var unmatched = new List<string>(stones);
+            foreach (var d in Garden)
+            {
+                if (missing == 0) break;
+                if (unmatched.Remove(d.when ?? string.Empty)) continue;
+                stones.Add(string.IsNullOrEmpty(d.when) ? Now.ToString("s", CultureInfo.InvariantCulture) : d.when);
+                missing--;
+            }
+            stones.Sort(StringComparer.Ordinal);
+            PlayerPrefs.SetString(StonesKey, string.Join(",", stones));
+            PlayerPrefs.Save();
         }
 
         /// <summary>A drawing was finished (kept or tossed): it adds a stone to the cairn, any number a day.</summary>
