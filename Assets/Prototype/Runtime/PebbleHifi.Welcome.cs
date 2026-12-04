@@ -8,7 +8,7 @@ namespace Pebble.Prototype
     /// <summary>
     /// The welcome screen (00): a tap sends ripples across the whole screen, the sky floods in from the tap, and the next
     /// screen fades in. The first time pebble opens, a short tutorial then sits over home: what pebble is, setting up the
-    /// slate, the daily nudge and quiet hours, a first milestone. It is shown until it is finished or skipped
+    /// slate, the daily nudge and quiet hours, a first milestone (typed in, then confirmed). It is shown until it is finished or skipped
     /// (PlayerPrefs "pebble.welcomed"); the wizard can show it again.
     /// </summary>
     public static partial class PebbleHifi
@@ -16,7 +16,6 @@ namespace Pebble.Prototype
         public const string WelcomedKey = "pebble.welcomed";
         const int WelcomeSteps = 5;
         static readonly string[] WelcomeHomes = { "04-home", "01-home--not-connected" };
-        static readonly int[] WelcomeGoals = { 5, 10, 15, 20 };
         /// <summary>The tutorial's times: tap name, and the settings time it edits (<see cref="SettingsTimes"/>' Edit).</summary>
         static readonly (string Tap, string Edit)[] WelcomeTimes =
         {
@@ -50,7 +49,13 @@ namespace Pebble.Prototype
                 var tour = new WelcomeDecorator(part);
                 home.Decorate(tour);
                 home.OnTap("welcome: next", part, v => tour.Element(v, "next"), WelcomeNext);
-                home.OnTap("welcome: later", part, v => tour.Element(v, "later"), f => f.Set("welcome_step", "3"));
+                // "later": connect the slate later (step 2), or set the first milestone later (step 4).
+                home.OnTap("welcome: later", part, v => tour.Element(v, "later"), f =>
+                {
+                    f.Set(ConfirmVar, false);
+                    f.Set(ErrorVar, string.Empty);
+                    f.Set("welcome_step", (WelcomeStep(f) + 1).ToString(CultureInfo.InvariantCulture));
+                });
                 home.OnTap("welcome: skip", part, v => tour.Element(v, "skip"), WelcomeDone);
                 home.OnTap("welcome: nudge switch", part, v => tour.Element(v, "nudge"), f =>
                 {
@@ -70,12 +75,14 @@ namespace Pebble.Prototype
                 }
                 home.OnTap("welcome: time done", part, v => tour.Element(v, "time done"), f => f.Set("welcome_time", string.Empty));
                 home.OnTap("welcome: time backdrop", part, v => tour.Element(v, "time backdrop"), f => f.Set("welcome_time", string.Empty));
-                for (var i = 0; i < WelcomeGoals.Length; i++)
+                // Step 4's "set this milestone?": ✓ sets it and goes on, ✕ (or the veil) goes back to the number.
+                home.OnTap("welcome: milestone yes", part, v => tour.Element(v, "milestone yes"), f =>
                 {
-                    var goal = WelcomeGoals[i];
-                    home.OnTap($"welcome: goal {i + 1}", part, v => tour.Element(v, "goal" + goal),
-                        f => f.Set("milestone_goal", goal.ToString(CultureInfo.InvariantCulture)));
-                }
+                    CommitMilestone(f);
+                    if (HasCurrentMilestone(f)) f.Set("welcome_step", "5");
+                });
+                home.OnTap("welcome: milestone no", part, v => tour.Element(v, "milestone no"), f => f.Set(ConfirmVar, false));
+                home.OnTap("welcome: milestone veil", part, v => tour.Element(v, "milestone veil"), f => f.Set(ConfirmVar, false));
             }
 
             // Connecting the slate from the tutorial comes back to it ("continue" on "connected!", "back" on connect).
@@ -110,9 +117,10 @@ namespace Pebble.Prototype
                     f.Set("connect_return", string.Empty);
                     f.Go("02-connect", 0.25f);
                     return;
-                case 4 when f.S("milestone_goal").Length == 0:
-                    f.Set("milestone_goal", NextMilestone(f).ToString(CultureInfo.InvariantCulture));
-                    break;
+                case 4 when !HasCurrentMilestone(f):
+                    // "set milestone": checks the number typed, then asks first.
+                    AskMilestone(f);
+                    return;
                 case WelcomeSteps:
                     WelcomeDone(f);
                     if (f.B("paired")) f.Go("05-pick-a-prompt", 0.25f);
@@ -238,7 +246,7 @@ namespace Pebble.Prototype
         /// Home, the first time: a full-screen tutorial in five steps ("welcome_step" 1-5), with progress dots, "skip",
         /// a picture (a copy of one of home's tiles) and a title and line per step. Step 2 connects the slate (or says
         /// it's connected), step 3 turns on the daily nudge and quiet hours (sleep and work) and sets their times with the same
-        /// wheels as settings, step 4 picks a first milestone.
+        /// wheels as settings, step 4 sets a first milestone: a number typed in (1 to 30), then "set this milestone?".
         /// </summary>
         sealed class WelcomeDecorator : IBoardDecorator
         {
@@ -256,6 +264,9 @@ namespace Pebble.Prototype
             sealed class State
             {
                 public VisualElement Root, PictureBox, Skip, Next, Later, NudgeCard, Nudge, Quiet, NudgeTimeRow, QuietTimes, Goals;
+                public MilestoneEntry Entry;
+                public VisualElement MilestoneVeil, MilestonePanel, MilestoneNo, MilestoneYes;
+                public Label MilestoneTitle, MilestoneBody;
                 public VisualElement Overlay, Backdrop, Done;
                 public Label Title, Body, NextLabel, QuietLine, SheetTitle;
                 public TimeWheel Hours, Minutes, Halves;
@@ -264,7 +275,6 @@ namespace Pebble.Prototype
                 public readonly Dictionary<string, Label> TimeValues = new Dictionary<string, Label>();
                 public readonly List<VisualElement> Dots = new List<VisualElement>();
                 public readonly VisualElement[] PictureCopies = new VisualElement[WelcomeSteps];
-                public readonly Dictionary<int, VisualElement> GoalPills = new Dictionary<int, VisualElement>();
             }
 
             public WelcomeDecorator(int[] part) => this.part = part;
@@ -291,10 +301,11 @@ namespace Pebble.Prototype
                     case "quiet": return st.Quiet;
                     case "time done": return st.Done;
                     case "time backdrop": return st.Backdrop;
+                    case "milestone yes": return st.MilestoneYes;
+                    case "milestone no": return st.MilestoneNo;
+                    case "milestone veil": return st.MilestoneVeil;
                 }
                 if (which.StartsWith("time ", System.StringComparison.Ordinal) && st.TimeRows.TryGetValue(which.Substring(5), out var row)) return row;
-                if (which.StartsWith("goal", System.StringComparison.Ordinal)
-                    && int.TryParse(which.Substring(4), out var g) && st.GoalPills.TryGetValue(g, out var pill)) return pill;
                 return null;
             }
 
@@ -315,8 +326,12 @@ namespace Pebble.Prototype
                 rs.paddingTop = 62f;
                 rs.paddingBottom = 40f;
                 rs.alignItems = Align.Stretch;
-                // Blocks home underneath.
-                root.RegisterCallback<ClickEvent>(e => e.StopPropagation());
+                // Blocks home underneath; a tap off the milestone's number box puts the number pad away.
+                root.RegisterCallback<ClickEvent>(e =>
+                {
+                    st.Entry?.BlurUnless(e.target);
+                    e.StopPropagation();
+                });
 
                 var top = new VisualElement();
                 top.style.flexDirection = FlexDirection.Row;
@@ -418,27 +433,10 @@ namespace Pebble.Prototype
                 st.NudgeCard.Add(st.QuietTimes);
                 root.Add(st.NudgeCard);
 
-                // Step 4: a first milestone.
-                st.Goals = new VisualElement();
-                st.Goals.style.flexDirection = FlexDirection.Row;
-                st.Goals.style.justifyContent = Justify.Center;
+                // Step 4: a first milestone, typed in (the number pad comes up only when the box is tapped).
+                st.Entry = new MilestoneEntry(v);
+                st.Goals = st.Entry.Root;
                 st.Goals.style.marginTop = 22f;
-                foreach (var g in WelcomeGoals)
-                {
-                    var pill = new VisualElement { name = "welcome goal " + g };
-                    var ps = pill.style;
-                    ps.width = 64f;
-                    ps.height = 52f;
-                    ps.marginLeft = 6f;
-                    ps.marginRight = 6f;
-                    ps.alignItems = Align.Center;
-                    ps.justifyContent = Justify.Center;
-                    SetBorder(ps, 2f, InkColor, 26f);
-                    var n = Text(g.ToString(CultureInfo.InvariantCulture), 22f, true);
-                    pill.Add(n);
-                    st.Goals.Add(pill);
-                    st.GoalPills[g] = pill;
-                }
                 root.Add(st.Goals);
 
                 var grow = new VisualElement();
@@ -454,6 +452,19 @@ namespace Pebble.Prototype
 
                 Sheet(v, st, root);
                 page.Add(root);
+                if (MakeConfirmPanel("welcome milestone", out var mVeil, out var mPanel, out var mTitle, out var mBody, out var mNo, out var mYes))
+                {
+                    st.MilestoneVeil = mVeil;
+                    st.MilestonePanel = mPanel;
+                    st.MilestoneTitle = mTitle;
+                    st.MilestoneBody = mBody;
+                    st.MilestoneNo = mNo;
+                    st.MilestoneYes = mYes;
+                    mBody.style.whiteSpace = WhiteSpace.Normal;
+                    mBody.style.height = StyleKeyword.Auto;
+                    page.Add(mVeil);
+                    page.Add(mPanel);
+                }
                 v.Data[this] = st;
                 Refresh(v);
             }
@@ -595,8 +606,19 @@ namespace Pebble.Prototype
                 var n = v.Node;
                 var step = WelcomeStep(n);
                 st.Root.style.display = step > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                var hasMilestone = HasCurrentMilestone(n);
+                var asking = step == 4 && !hasMilestone && n.B(ConfirmVar) && st.MilestonePanel != null;
+                ShowIf(st.MilestoneVeil, asking);
+                ShowIf(st.MilestonePanel, asking);
+                if (step != 4 || asking) st.Entry?.Field.Blur();
                 if (step <= 0) return;
                 st.Root.BringToFront();
+                if (asking)
+                {
+                    st.MilestoneVeil.BringToFront();
+                    st.MilestonePanel.BringToFront();
+                    SetConfirmText(st.MilestoneTitle, st.MilestoneBody, n);
+                }
                 var paired = n.B("paired");
                 for (var i = 0; i < st.Dots.Count; i++) st.Dots[i].style.backgroundColor = i < step ? InkColor : new Color(InkColor.r, InkColor.g, InkColor.b, 0.2f);
                 for (var i = 0; i < WelcomeSteps; i++)
@@ -605,8 +627,8 @@ namespace Pebble.Prototype
                 st.PictureBox.style.display = step == 3 && !n.B("quiet_hours_off") ? DisplayStyle.None : DisplayStyle.Flex;
                 st.Skip.style.visibility = step < WelcomeSteps ? Visibility.Visible : Visibility.Hidden;
                 st.NudgeCard.style.display = step == 3 ? DisplayStyle.Flex : DisplayStyle.None;
-                st.Goals.style.display = step == 4 ? DisplayStyle.Flex : DisplayStyle.None;
-                st.Later.style.display = step == 2 && !paired ? DisplayStyle.Flex : DisplayStyle.None;
+                st.Goals.style.display = step == 4 && !hasMilestone ? DisplayStyle.Flex : DisplayStyle.None;
+                st.Later.style.display = (step == 2 && !paired) || (step == 4 && !hasMilestone) ? DisplayStyle.Flex : DisplayStyle.None;
                 switch (step)
                 {
                     case 1:
@@ -628,12 +650,14 @@ namespace Pebble.Prototype
                         break;
                     case 4:
                         st.Title.text = "your first milestone";
-                        st.Body.text = "every drawing you finish adds a stone to your cairn. how many for your first milestone?";
-                        st.NextLabel.text = "next";
+                        st.Body.text = hasMilestone
+                            ? "you already have a milestone on the go. it can't be changed until you reach it."
+                            : "every drawing you finish adds a stone to your cairn. a milestone is how many more drawings you'll do from now, not a total: set 5 and you reach it 5 drawings from now. once it's set, it can't be changed.";
+                        st.NextLabel.text = hasMilestone ? "next" : "set milestone";
                         break;
                     default:
                         st.Title.text = "you're all set";
-                        st.Body.text = "drawings you keep become pebbles in your garden. you can change any of this in settings.";
+                        st.Body.text = "drawings you keep become pebbles in your garden. when you reach your milestone, you'll set the next one. the nudge and quiet hours can be changed in settings.";
                         st.NextLabel.text = paired ? "pick a prompt" : "done";
                         break;
                 }
@@ -674,8 +698,7 @@ namespace Pebble.Prototype
                     st.Halves.SetIndex(hour < 12 ? 0 : 1);
                     st.Overlay.BringToFront();
                 }
-                var goal = int.TryParse(n.S("milestone_goal"), out var gl) ? gl : NextMilestone(n);
-                foreach (var kv in st.GoalPills) kv.Value.style.backgroundColor = kv.Key == goal ? Accent : Color.white;
+                st.Entry?.Refresh(n);
             }
 
             static Label Text(string text, float size, bool heading)

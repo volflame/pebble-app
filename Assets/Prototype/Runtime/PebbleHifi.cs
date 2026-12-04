@@ -228,8 +228,8 @@ namespace Pebble.Prototype
             // "Slate settings" is just "settings" (its title, and the home tile).
             foreach (var key in new[] { "22-slate---timer", "04-home", "01-home--not-connected", "01b-connect-first" })
                 boards[key].Decorate(new LabelDecorator("slate settings", (n, _) => "settings"));
-            // Milestones' count bubble: Figma centres it with a fixed -157 px margin, but it hugs its text, which is
-            // longer now ("one stone per drawing · next milestone at 20"), so it sat right of centre. Centre it on its width.
+            // Milestones' count box: Figma centres it with a fixed -157 px margin, sized for its own text; it is wider
+            // now (MilestoneBubbleDecorator), so centre it on its width.
             foreach (var key in new[] { "15-cairn", "10c-cairn--today", "10d-cairn--1--landed", "12c-cairn--today", "12d-cairn--1--landed" })
             {
                 var bubble = new[] { 0, 0, 11 };
@@ -315,11 +315,6 @@ namespace Pebble.Prototype
             Before(boards, "10-keep-or-toss", "btn: toss", f => f.RecordDrawing());
             boards["10c-cairn--today"].After(0.6f, f => f.Go("10d-cairn--1--landed", 0.45f));
             boards["12c-cairn--today"].After(0.6f, f => f.Go("12d-cairn--1--landed", 0.45f));
-            foreach (var key in new[] { "15-cairn", "10c-cairn--today", "10d-cairn--1--landed", "12c-cairn--today", "12d-cairn--1--landed" })
-            {
-                boards[key].Decorate(new LabelDecorator("days of drawing", (n, _) => Days(n) == 1 ? "drawing" : "drawings"));
-                boards[key].Decorate(new LabelDecorator("one stone per day", (n, _) => MilestoneLine(n)));
-            }
             boards["15-cairn"].Decorate(new CairnDecorator(PebbleNodes.Cairn15, CairnMode.All));
             boards["10c-cairn--today"].Decorate(new CairnDecorator(PebbleNodes.Cairn10c, CairnMode.BeforeToday));
             boards["10d-cairn--1--landed"].Decorate(new CairnDecorator(PebbleNodes.Cairn10d, CairnMode.Drop));
@@ -1296,34 +1291,10 @@ namespace Pebble.Prototype
             public void Attach(BoardView v)
             {
                 if (!v.IsPhone || !(v.Get(page) is VisualElement host)) return;
-                var source = Screens != null ? Screens.Get("14x-toss---today") : null;
-                if (source == null) return;
-                var tree = source.Instantiate();
-                var veil = Board.Resolve(tree, new[] { 0, 0, 13 });
-                var panel = Board.Resolve(tree, new[] { 0, 0, 14 });
-                if (veil == null || panel == null) return;
-                veil.RemoveFromHierarchy();
-                panel.RemoveFromHierarchy();
-                var labels = panel.Query<Label>().ToList();
-                var back = Board.Resolve(panel, new[] { 3, 0 });
-                var yes = Board.Resolve(panel, new[] { 3, 1 });
-                if (labels.Count < 2 || back == null || yes == null) return;
-                veil.name = "confirm veil";
-                panel.name = "confirm panel";
-                back.name = "confirm back";
-                yes.name = "confirm yes";
-                CrossForArrow(back);
-                Player?.SetHeadingFont(labels[0]);
-                Player?.SetUiFont(labels[1]);
-                // Left-aligned, as on the garden's "toss this pebble?" (14x).
-                labels[0].style.unityTextAlign = TextAnchor.MiddleLeft;
-                labels[1].style.unityTextAlign = TextAnchor.UpperLeft;
-                labels[1].style.marginTop = 8f;
-                SetPicking(panel, true);
-                veil.pickingMode = PickingMode.Position;
+                if (!MakeConfirmPanel("confirm", out var veil, out var panel, out var title, out var body, out var back, out var yes)) return;
                 host.Add(veil);
                 host.Add(panel);
-                v.Data[this] = new State { Veil = veil, Panel = panel, Back = back, Yes = yes, Title = labels[0], Body = labels[1], TossBody = labels[1].text };
+                v.Data[this] = new State { Veil = veil, Panel = panel, Back = back, Yes = yes, Title = title, Body = body, TossBody = body.text };
                 Refresh(v);
             }
 
@@ -1338,6 +1309,46 @@ namespace Pebble.Prototype
                 st.Title.text = choice == "keep" ? "keep this pebble?" : "toss this pebble?";
                 st.Body.text = choice == "keep" ? KeepBody : st.TossBody;
             }
+        }
+
+        /// <summary>
+        /// A copy of Figma's "toss this pebble?" panel (14x) and its veil, out of their tree, for a yes / no question:
+        /// title and body on the left, a red ✕ (<paramref name="no"/>) beside the check (<paramref name="yes"/>). Its
+        /// parts are named "<paramref name="name"/> veil / panel / back / yes".
+        /// </summary>
+        static bool MakeConfirmPanel(string name, out VisualElement veil, out VisualElement panel, out Label title, out Label body,
+            out VisualElement no, out VisualElement yes)
+        {
+            veil = panel = no = yes = null;
+            title = body = null;
+            var source = Screens != null ? Screens.Get("14x-toss---today") : null;
+            if (source == null) return false;
+            var tree = source.Instantiate();
+            veil = Board.Resolve(tree, new[] { 0, 0, 13 });
+            panel = Board.Resolve(tree, new[] { 0, 0, 14 });
+            if (veil == null || panel == null) return false;
+            veil.RemoveFromHierarchy();
+            panel.RemoveFromHierarchy();
+            var labels = panel.Query<Label>().ToList();
+            no = Board.Resolve(panel, new[] { 3, 0 });
+            yes = Board.Resolve(panel, new[] { 3, 1 });
+            if (labels.Count < 2 || no == null || yes == null) return false;
+            veil.name = name + " veil";
+            panel.name = name + " panel";
+            no.name = name + " back";
+            yes.name = name + " yes";
+            CrossForArrow(no);
+            title = labels[0];
+            body = labels[1];
+            Player?.SetHeadingFont(title);
+            Player?.SetUiFont(body);
+            // Left-aligned, as on the garden's "toss this pebble?" (14x).
+            title.style.unityTextAlign = TextAnchor.MiddleLeft;
+            body.style.unityTextAlign = TextAnchor.UpperLeft;
+            body.style.marginTop = 8f;
+            SetPicking(panel, true);
+            veil.pickingMode = PickingMode.Position;
+            return true;
         }
 
         /// <summary>
@@ -2456,6 +2467,10 @@ namespace Pebble.Prototype
             const float Fall = 0.9f, Squash = 0.2f;
             readonly int[] cairn;
             readonly CairnMode mode;
+            /// <summary>v.Data key: the cairn built (its scroll view) and the drawings and milestones it was built for.</summary>
+            readonly object built = new object();
+            /// <summary>v.Data key: built again after a change, so it scrolls to the newest milestone line.</summary>
+            readonly object rebuilt = new object();
 
             public CairnDecorator(int[] cairn, CairnMode mode)
             {
@@ -2514,9 +2529,14 @@ namespace Pebble.Prototype
                 var count = mode == CairnMode.BeforeToday && isNew ? days - 1 : days;
                 var falling = mode == CairnMode.Drop && isNew;
                 var stones = Layout(count);
+                // The count box and the milestone window read these: the new stone counts once it has landed.
+                v.Data[CairnShownKey] = falling ? Mathf.Max(0, days - 1) : count;
+                v.Data[CairnLandedKey] = !falling;
+                v.Data[CairnSettledKey] = !falling;
                 var stackTop = stones.Count > 0 ? stones[stones.Count - 1].Rect.y : Base;
                 var view = Bottom - Top;
-                var height = Mathf.Max(view, Bottom - stackTop + 160f);
+                // Room above the top stone, enough to scroll it (and a milestone line on it) below the header.
+                var height = Mathf.Max(view, Bottom - stackTop + 260f);
                 float InContent(float y) => height - (Bottom - y);
 
                 var scroll = new ScrollView(ScrollViewMode.Vertical)
@@ -2526,6 +2546,7 @@ namespace Pebble.Prototype
                     horizontalScrollerVisibility = ScrollerVisibility.Hidden
                 };
                 scroll.name = "cairn";
+                v.Data[built] = (Built(v.Node), (VisualElement)scroll);
                 scroll.style.position = Position.Absolute;
                 scroll.style.left = 0f;
                 scroll.style.top = Top;
@@ -2580,10 +2601,30 @@ namespace Pebble.Prototype
                 var made = new List<VisualElement>();
                 foreach (var s in stones) made.Add(Make(s));
 
+                // Each milestone reached: a dashed line at the stone that reached it, labelled on the left. The one the
+                // falling stone reaches shows as it lands.
+                VisualElement landingMark = null;
+                float? newestMark = null;
+                var milestones = Milestones(v.Node);
+                for (var i = 0; i < milestones.Count; i++)
+                {
+                    var reachedAt = milestones[i].End - 1;
+                    if (milestones[i].End > days || reachedAt < 0 || reachedAt >= stones.Count) continue;
+                    var mark = MilestoneMark(i + 1, milestones[i].Size, InContent(stones[reachedAt].Rect.y) + 6f, Width);
+                    content.Add(mark);
+                    newestMark = InContent(stones[reachedAt].Rect.y);
+                    if (!falling || reachedAt != stones.Count - 1) continue;
+                    mark.style.opacity = 0f;
+                    landingMark = mark;
+                }
+
                 // Start at the bottom of the cairn, or where today's stone lands when the cairn is taller than the view.
                 var landing = stones.Count > 0 ? InContent(stones[stones.Count - 1].Rect.y) : height;
                 var offset = Mathf.Max(0f, height - view);
-                if (falling) offset = Mathf.Clamp(landing - 140f, 0f, height - view);
+                // A stone that reaches a milestone lands lower, so its line and label clear the header.
+                if (falling) offset = Mathf.Clamp(landing - (landingMark != null ? 260f : 140f), 0f, height - view);
+                // Built again after a change (the wizard, a milestone reached): the newest line in view.
+                if (v.Data.Remove(rebuilt) && newestMark.HasValue) offset = Mathf.Clamp(newestMark.Value - 320f, 0f, height - view);
                 EventCallback<GeometryChangedEvent> settle = null;
                 settle = _ =>
                 {
@@ -2607,6 +2648,25 @@ namespace Pebble.Prototype
                 v.Data[this] = false;
                 var baseScale = last.Rect.width / ArtSize[last.Art].x;
                 var flip = last.Mirror ? -1f : 1f;
+                void Land()
+                {
+                    v.Data[CairnShownKey] = days;
+                    v.Data[CairnLandedKey] = true;
+                    MilestoneBubbleDecorator.Update(v);
+                    if (landingMark != null)
+                    {
+                        landingMark.style.transitionProperty = new List<StylePropertyName> { new StylePropertyName("opacity") };
+                        landingMark.style.transitionDuration = new List<TimeValue> { new TimeValue(0.4f, TimeUnit.Second) };
+                        landingMark.style.opacity = 1f;
+                    }
+                    MilestoneWindowDecorator.Update(v);
+                    // The drawing that reaches a milestone: the window for the next one comes up once it has sunk in.
+                    stone.schedule.Execute(() =>
+                    {
+                        v.Data[CairnSettledKey] = true;
+                        MilestoneWindowDecorator.Update(v);
+                    }).ExecuteLater(1100);
+                }
                 void Tick()
                 {
                     var t = Time.realtimeSinceStartup - start;
@@ -2623,7 +2683,7 @@ namespace Pebble.Prototype
                     if (!(v.Data[this] is bool landed && landed))
                     {
                         v.Data[this] = true;
-                        Refresh(v);
+                        Land();
                     }
                 }
                 Tick();
@@ -2631,20 +2691,17 @@ namespace Pebble.Prototype
                 Refresh(v);
             }
 
+            static string Built(PebbleNode n) => n.S("days") + "|" + n.S(MilestonesVar);
+
+            // The count box (MilestoneBubbleDecorator) shows the count, leaving out the new stone until it lands. On
+            // milestones, a change of drawings or milestones (the wizard, setting one) builds the cairn again.
             public void Refresh(BoardView v)
             {
-                // The count leaves out the new stone until it lands.
-                if (!v.IsPhone || mode != CairnMode.Drop || !v.Data.TryGetValue(this, out var o) || !(o is bool landed)) return;
-                var shown = landed ? Days(v.Node) : Mathf.Max(0, Days(v.Node) - 1);
-                foreach (var kv in v.Board.TextFrom)
-                {
-                    if (kv.Key != "days" || !(v.Get(kv.Value) is TextElement t)) continue;
-                    t.text = shown.ToString();
-                    t.parent?.Query<Label>().ForEach(l =>
-                    {
-                        if (l.text == "drawing" || l.text == "drawings" || l.text.EndsWith("of drawing", StringComparison.Ordinal)) l.text = shown == 1 ? "drawing" : "drawings";
-                    });
-                }
+                if (!v.IsPhone || mode != CairnMode.All || !v.Data.TryGetValue(built, out var o) || !(o is ValueTuple<string, VisualElement> was)
+                    || was.Item1 == Built(v.Node)) return;
+                was.Item2.RemoveFromHierarchy();
+                v.Data[rebuilt] = true;
+                Attach(v);
             }
         }
 

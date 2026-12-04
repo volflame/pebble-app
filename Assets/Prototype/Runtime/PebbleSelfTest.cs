@@ -183,20 +183,46 @@ namespace Pebble.Prototype
                 yield return Shot("welcome-3");
                 Tap(phone, "welcome: next", Check);
                 yield return Wait(0.3f);
-                Tap(phone, "welcome: goal 2", Check);
-                yield return Wait(0.3f);
-                Check(WelcomeStep() == 4 && phone.S("milestone_goal") == "10" && FindLabel(phone, l => l.text == "your first milestone") != null,
-                    "step 4 picks a first milestone (10)");
-                yield return Shot("welcome-4");
-                Tap(phone, "welcome: next", Check);
-                yield return Wait(0.3f);
+                {
+                    // Step 4: a first milestone, typed in, then "set this milestone?" with ✕ and ✓.
+                    var field = FindNamed(phone, "milestone number") as TextField;
+                    Check(WelcomeStep() == 4 && field != null && field.focusController?.focusedElement != field
+                          && FindLabel(phone, l => l.text == "your first milestone") != null && FindLabel(phone, l => l.text.Contains("can't be changed")) != null
+                          && FindLabel(phone, l => l.text.Contains("how many more drawings you'll do from now")) != null && FindLabel(phone, l => l.text == "set milestone") != null,
+                        "step 4: a number box for the first milestone (not focused, so no keyboard yet), and that it counts from now and can't be changed");
+                    Tap(phone, "welcome: next", Check);
+                    yield return Wait(0.2f);
+                    Check(WelcomeStep() == 4 && !phone.B("goal_confirm") && phone.S("goal_error").Length > 0 && FindLabel(phone, l => l.text == phone.S("goal_error")) != null,
+                        $"'set milestone' with nothing typed says what to type ({phone.S("goal_error")})");
+                    if (field != null) field.value = "45";
+                    yield return Wait(0.1f);
+                    Check(phone.S("goal_draft") == "30" && field?.value == "30" && phone.S("goal_error").StartsWith("30 is the most"),
+                        $"typing 45 stops at 30 ({field?.value}: {phone.S("goal_error")})");
+                    if (field != null) field.value = "10";
+                    yield return Wait(0.1f);
+                    Tap(phone, "welcome: next", Check);
+                    yield return Wait(0.4f);
+                    Check(phone.B("goal_confirm") && FindLabel(phone, l => l.text == "set this milestone?") != null
+                          && FindLabel(phone, l => l.text.StartsWith("10 more drawings, counted from now")) != null && FindNamed(phone, "welcome milestone yes") != null
+                          && FindNamed(phone, "welcome milestone back")?.Q("confirm cross") != null,
+                        "'set milestone' asks 'set this milestone?' first, with ✕ and ✓");
+                    yield return Shot("welcome-4");
+                    Tap(phone, "welcome: milestone no", Check);
+                    yield return Wait(0.2f);
+                    Check(!phone.B("goal_confirm") && WelcomeStep() == 4 && phone.S("milestones") == string.Empty, "✕ goes back to the number without setting it");
+                    Tap(phone, "welcome: next", Check);
+                    yield return Wait(0.2f);
+                    Tap(phone, "welcome: milestone yes", Check);
+                    yield return Wait(0.3f);
+                    Check(WelcomeStep() == 5 && phone.S("milestones") == phone.S("days") + ":10", $"✓ sets it, 10 more from now ({phone.S("milestones")}), and goes on");
+                }
                 Check(WelcomeStep() == 5 && FindLabel(phone, l => l.text == "you're all set") != null, "step 5: all set");
                 yield return Shot("welcome-5");
                 Tap(phone, "welcome: next", Check);
                 yield return Wait(0.4f);
                 Check(WelcomeStep() == 0 && PlayerPrefs.GetInt(PebbleHifi.WelcomedKey, 0) == 1 && FindNamed(phone, "welcome") == null
                       && phone.Board == "01-home--not-connected", "'done' closes it for good (no slate yet, so it stays home)");
-                phone.Set("milestone_goal", string.Empty);
+                phone.Set("milestones", string.Empty);
             }
             phone.Command("jump 00-loading");
             yield return Until(() => phone.Board == "00-loading" && slate.Board == "00-loading", 3f);
@@ -570,8 +596,8 @@ namespace Pebble.Prototype
             yield return Wait(0.45f);
             yield return Shot("cairn-drop");
             yield return Wait(0.9f);
-            Check(CairnStones(phone) == 1 && FindLabel(phone, l => l.text == "1") != null && FindLabel(phone, l => l.text == "drawing") != null,
-                $"the drawing's stone lands on the cairn and the count reads 1 drawing ({CairnStones(phone)} stones)");
+            Check(CairnStones(phone) == 1 && FindLabel(phone, l => l.text == "milestone not set") != null,
+                $"the drawing's stone lands on the cairn, and the count box says the milestone's not set ({CairnStones(phone)} stones)");
             yield return Wait(2.2f);
             Check(phone.Board == "10d-cairn--1--landed" && FindNamed(phone, "continue hint") is VisualElement hint && hint.resolvedStyle.opacity > 0.9f,
                 "the cairn waits for a tap ('tap to continue') instead of moving on by itself");
@@ -646,7 +672,8 @@ namespace Pebble.Prototype
             var leftAtAsk = phone.TimerLeft;
             Check(phone.Board == PebbleNode.DrawingBoard && phone.B("done_ask") && !phone.TimerOn
                   && FindLabel(slate, l => l.text == "all done?") != null && FindLabel(phone, l => l.text == "all done?") != null,
-                "'done!' asks 'all done?' on both devices first, with the timer paused");
+                $"'done!' asks 'all done?' on both devices first, with the timer paused ({phone.Board}, ask {phone.B("done_ask")}, timer {phone.TimerOn}, "
+                + $"slate {FindLabel(slate, l => l.text == "all done?") != null}, phone {FindLabel(phone, l => l.text == "all done?") != null})");
             yield return Shot("done-ask");
             Tap(slate, "slate: keep drawing", Check);
             yield return Wait(0.4f);
@@ -683,7 +710,7 @@ namespace Pebble.Prototype
             Tap(phone, "btn: confirm", Check);
             yield return Until(() => phone.Board == "10d-cairn--1--landed", 4f);
             yield return Wait(1.4f);
-            Check(CairnStones(phone) == 2 && FindLabel(phone, l => l.text == "2") != null && FindLabel(phone, l => l.text == "drawings") != null
+            Check(CairnStones(phone) == 2 && phone.S("days") == "2"
                 && phone.Garden.Count == 2 && phone.Garden[0].When.Date == phone.Garden[1].When.Date,
                 $"a second drawing the same day adds a second stone and a second pebble ({CairnStones(phone)} stones, {phone.Garden.Count} pebbles)");
             yield return Shot("cairn-second");
@@ -1070,7 +1097,9 @@ namespace Pebble.Prototype
             var scroll = FindCairn(phone);
             Check(CairnStones(phone) == 15 && scroll != null && scroll.contentContainer.layout.height > scroll.layout.height + 200f && scroll.scrollOffset.y > 0f,
                 $"15 drawings make a cairn taller than the screen, scrolled to where the new stone lands ({CairnStones(phone)} stones)");
-            Check(FindLabel(phone, l => l.text == "15") != null && FindLabel(phone, l => l.text.EndsWith("next milestone at 20")) != null, "the count and next milestone follow the stack");
+            Check(FindLabel(phone, l => l.text == "milestone not set") != null && FindNamed(phone, "milestone window") == null
+                  && FindNamed(phone, "set up milestone") != null,
+                "with no milestone set, the box says 'milestone not set', no window comes up, and 'set up milestone' is at the top right");
             phone.Command("jump 15-cairn");
             yield return Until(() => phone.Board == "15-cairn", 3f);
             yield return Wait(0.6f);
@@ -1079,39 +1108,173 @@ namespace Pebble.Prototype
                 "milestones opens at the bottom of the cairn and scrolls up");
             Check(FindLabel(phone, l => l.text == "see past milestones") == null, "milestones has no 'see past milestones' button");
             {
-                var count = FindLabel(phone, l => l.text.StartsWith("one stone per drawing"));
-                var bubble = count?.parent;
+                var box = FindNamed(phone, "milestone count");
                 var screen = phone.Views[0].Screen.worldBound;
-                Check(bubble != null && Mathf.Abs(bubble.worldBound.center.x - screen.center.x) < 2f,
-                    $"milestones' count bubble is centred ({(bubble == null ? float.NaN : bubble.worldBound.center.x - screen.center.x):0.0} px off)");
+                Check(box != null && Mathf.Abs(box.worldBound.center.x - screen.center.x) < 2f && box.worldBound.yMax <= screen.yMax,
+                    $"milestones' count box is centred ({(box == null ? float.NaN : box.worldBound.center.x - screen.center.x):0.0} px off) and on screen");
             }
-            yield return Shot("cairn-tall");
 
-            // Set your own next milestone: "set milestone" opens a page with − / + and quick picks.
-            Tap(phone, "btn: set milestone", Check);
-            yield return Wait(0.5f);
-            Check(phone.B("goal_edit") && phone.S("goal_draft") == "20" && FindLabel(phone, l => l.text == "set a milestone") != null,
-                $"'set milestone' opens the page at the next milestone ({phone.S("goal_draft")})");
-            Tap(phone, "btn: milestone more", Check);
-            yield return Wait(0.2f);
-            Check(phone.S("goal_draft") == "21", $"'+' adds one ({phone.S("goal_draft")})");
-            Tap(phone, "btn: milestone pick 2", Check);
+            // A milestone is "N more drawings" from when it's set (1 to 30), and can't be changed. With none to work
+            // towards, milestones opens the window that sets one; nothing in the header.
+            {
+                Check(FindNamed(phone, "milestone window") == null && FindNamed(phone, "set up milestone") != null,
+                    "with no milestone, milestones shows 'set up milestone' at the top right; no window until it's tapped");
+                Tap(phone, "btn: set up milestone", Check);
+                yield return Wait(0.3f);
+                var window = FindNamed(phone, "milestone window");
+                var field = window?.Q<TextField>("milestone number");
+                Check(window != null && FindLabel(phone, l => l.text == "set your first milestone") != null
+                      && FindLabel(phone, l => l.text.Contains("counts from now, not from zero")) != null && FindLabel(phone, l => l.text.Contains("can't be changed")) != null
+                      && field != null && field.focusController?.focusedElement != field && FindNamed(phone, "set up milestone") == null,
+                    "'set up milestone' opens the window: a number box (no keyboard until it's tapped), counted from now, can't be changed");
+                yield return Shot("milestone-window");
+                if (field != null) field.value = "5";
+                yield return Wait(0.1f);
+                Tap(phone, "btn: set milestone", Check);
+                yield return Wait(0.4f);
+                Check(phone.B("goal_confirm") && FindLabel(phone, l => l.text == "set this milestone?") != null
+                      && FindLabel(phone, l => l.text.StartsWith("5 more drawings, counted from now. you can't change it")) != null
+                      && FindNamed(phone, "milestone confirm back")?.Q("confirm cross") != null,
+                    "'set milestone' asks 'set this milestone?' (5 more, can't be changed) with ✕ and ✓");
+                yield return Shot("milestone-confirm");
+                Tap(phone, "btn: milestone no", Check);
+                yield return Wait(0.2f);
+                Check(!phone.B("goal_confirm") && phone.S("milestones") == string.Empty && window.resolvedStyle.display == DisplayStyle.Flex, "✕ goes back to the window");
+                Tap(phone, "btn: set milestone", Check);
+                yield return Wait(0.2f);
+                Tap(phone, "btn: milestone yes", Check);
+                yield return Wait(0.4f);
+                Check(phone.S("milestones") == "15:5" && window.resolvedStyle.display == DisplayStyle.None
+                      && FindLabel(phone, l => l.text == "5") != null && FindLabel(phone, l => l.text == "more to go") != null
+                      && FindLabel(phone, l => l.text == "to hit your goal of 5!") != null,
+                    $"✓ sets 5 more from the 15 done ({phone.S("milestones")}): the box says '5 more to go / to hit your goal of 5!'");
+                yield return Shot("milestone-set");
+            }
+
+            // The count box swipes between its two texts, with two dots for which.
+            {
+                var box = FindNamed(phone, "milestone count");
+                var dots = box?.Q("milestone count dots");
+                void Swipe(float dx)
+                {
+                    if (box == null) return;
+                    var c = box.worldBound.center;
+                    Pointer(box, EventType.MouseDown, c);
+                    Pointer(box, EventType.MouseDrag, c + new Vector2(dx * 0.5f, 0f));
+                    Pointer(box, EventType.MouseDrag, c + new Vector2(dx, 0f));
+                    Pointer(box, EventType.MouseUp, c + new Vector2(dx, 0f));
+                }
+                Swipe(80f);
+                yield return Wait(0.6f);
+                Check(dots != null && dots.childCount == 2 && FindLabel(phone, l => l.text == "15") != null && FindLabel(phone, l => l.text == "drawings") != null
+                      && FindLabel(phone, l => l.text.StartsWith("in all")) != null && phone.Board == "15-cairn",
+                    "swiping the box right shows its second text, the drawings in all (15), with two dots under it");
+                yield return Shot("milestone-all");
+                Swipe(-80f);
+                yield return Wait(0.6f);
+                Check(FindLabel(phone, l => l.text == "more to go") != null, "swiping left goes back to how many more to go");
+            }
+
+            // The drawing that reaches it: a dashed line at its stone, "1st milestone: 5 drawings", and the window for
+            // the next one once it has landed. "not now" puts it away; milestones still asks.
+            for (var i = 0; i < 5; i++) phone.RecordDrawing();
+            phone.Command("jump 10d-cairn--1--landed");
+            yield return Until(() => phone.Board == "10d-cairn--1--landed", 3f);
+            yield return Wait(1.6f);
+            yield return Shot("milestone-line");
+            yield return Wait(1.3f);
+            {
+                var mark = FindLabel(phone, l => l.text == "1st milestone: 5 drawings");
+                var window = FindNamed(phone, "milestone window");
+                Check(mark != null && mark.parent != null && mark.parent.resolvedStyle.opacity > 0.9f && window != null && window.resolvedStyle.display == DisplayStyle.Flex
+                      && FindLabel(phone, l => l.text.StartsWith("that's all 5 drawings you set")) != null,
+                    "the drawing that reaches it marks the cairn ('1st milestone: 5 drawings' over a dashed line) and the window for the next comes up");
+                yield return Shot("milestone-reached");
+            }
+            Tap(phone, "btn: set up later", Check);
             yield return Wait(0.3f);
-            Check(phone.S("goal_draft") == "25", $"the quick picks are the next round numbers ({phone.S("goal_draft")})");
-            yield return Shot("milestone-set");
-            Tap(phone, "btn: save milestone", Check);
-            yield return Wait(0.5f);
-            Check(!phone.B("goal_edit") && phone.S("milestone_goal") == "25" && FindLabel(phone, l => l.text.EndsWith("next milestone at 25")) != null,
-                "saving it closes the page and the bubble shows the new milestone");
+            Check(FindNamed(phone, "milestone window") == null && FindNamed(phone, "set up milestone") != null && FindLabel(phone, l => l.text == "milestone reached!") != null,
+                "'set up later' puts it away; 'set up milestone' shows at the top right");
+            phone.Command("jump 15-cairn");
+            yield return Until(() => phone.Board == "15-cairn", 3f);
+            yield return Wait(0.6f);
+            Check(FindLabel(phone, l => l.text == "1st milestone: 5 drawings") != null && FindNamed(phone, "milestone window") == null
+                  && FindNamed(phone, "set up milestone") != null,
+                "milestones keeps the line, doesn't ask by itself, and shows 'set up milestone'");
+
+            // Not set up: drawing goes on (stones and the count), the box says "milestone not set", and the next
+            // milestone counts from when it's set, not from the one before.
+            for (var i = 0; i < 3; i++) phone.RecordDrawing();
+            phone.Command("jump 10d-cairn--1--landed");
+            yield return Until(() => phone.Board == "10d-cairn--1--landed", 3f);
+            yield return Wait(2.6f);
+            Check(CairnStones(phone) == 23 && FindLabel(phone, l => l.text == "milestone not set") != null && FindNamed(phone, "milestone window") == null
+                  && FindNamed(phone, "set up milestone") != null,
+                $"drawing with no milestone set: the stone lands ({CairnStones(phone)}), the box says 'milestone not set', no window");
+            {
+                var box = FindNamed(phone, "milestone count");
+                if (box != null)
+                {
+                    var c = box.worldBound.center;
+                    Pointer(box, EventType.MouseDown, c);
+                    Pointer(box, EventType.MouseDrag, c + new Vector2(80f, 0f));
+                    Pointer(box, EventType.MouseUp, c + new Vector2(80f, 0f));
+                }
+                yield return Wait(0.6f);
+                Check(FindLabel(phone, l => l.text == "23") != null && FindLabel(phone, l => l.text.StartsWith("in all")) != null,
+                    "and its second text still counts every drawing (23)");
+            }
+            yield return Shot("milestone-not-set");
+            phone.Command("jump 15-cairn");
+            yield return Until(() => phone.Board == "15-cairn", 3f);
+            yield return Wait(0.6f);
+            Tap(phone, "btn: set up milestone", Check);
+            yield return Wait(0.3f);
+            {
+                var field = FindNamed(phone, "milestone number") as TextField;
+                Check(field != null && FindLabel(phone, l => l.text == "set your next milestone") != null, "'set up milestone' opens the window for the next one");
+                if (field != null) field.value = "4";
+                yield return Wait(0.1f);
+            }
             Tap(phone, "btn: set milestone", Check);
             yield return Wait(0.3f);
-            for (var i = 0; i < 12; i++) Tap(phone, "btn: milestone fewer", Check);
-            yield return Wait(0.2f);
-            Check(phone.S("goal_draft") == "16", $"it can't go below the next drawing ({phone.S("goal_draft")})");
-            Tap(phone, "btn: milestone back", Check);
-            yield return Wait(0.4f);
-            Check(!phone.B("goal_edit") && phone.S("milestone_goal") == "25", "'back' leaves without saving");
-            phone.Set("milestone_goal", "0");
+            Tap(phone, "btn: milestone yes", Check);
+            yield return Wait(0.5f);
+            Check(phone.S("milestones") == "15:5,23:4" && FindLabel(phone, l => l.text == "4") != null && FindLabel(phone, l => l.text == "to hit your goal of 4!") != null
+                  && FindNamed(phone, "set up milestone") == null,
+                $"the next milestone counts from when it's set, not from the last one: 4 more from 23 ({phone.S("milestones")})");
+
+            // Wizard: change the drawings on the cairn to see the lines.
+            phone.Command("drawings add 4");
+            yield return Wait(0.6f);
+            Check(phone.S("days") == "27" && FindLabel(phone, l => l.text == "1st milestone: 5 drawings") != null && FindLabel(phone, l => l.text == "2nd milestone: 4 drawings") != null
+                  && CairnStones(phone) == 27,
+                $"wizard 'drawings add 4' reaches the 2nd milestone: two dashed lines ({CairnStones(phone)} stones)");
+            {
+                var title = FindLabel(phone, l => l.text == "milestones");
+                var pill = FindNamed(phone, "set up milestone");
+                var line = FindLabel(phone, l => l.text == "2nd milestone: 4 drawings");
+                var view = FindCairn(phone)?.worldBound;
+                var sub = FindLabel(phone, l => l.text.StartsWith("a stone for every drawing"));
+                Check(title != null && pill != null && pill.worldBound.xMin >= title.worldBound.xMax + 2f
+                      && line != null && view.HasValue && sub != null && line.worldBound.yMin >= sub.worldBound.yMax && line.worldBound.yMax <= view.Value.yMax,
+                    "'set up milestone' clears the title, and the cairn scrolls to the newest line, below the header");
+            }
+            yield return Shot("milestone-lines");
+            phone.Command("drawings remove 10");
+            yield return Wait(0.6f);
+            Check(phone.S("days") == "17" && phone.S("milestones") == "15:5" && FindLabel(phone, l => l.text == "1st milestone: 5 drawings") == null
+                  && FindLabel(phone, l => l.text == "3") != null && FindLabel(phone, l => l.text == "more to go") != null,
+                $"taking 10 away (17) drops the milestone set at 23 and the 1st is 3 to go again ({phone.S("milestones")})");
+            phone.Command("milestone reach");
+            yield return Wait(0.6f);
+            Check(phone.S("days") == "20" && FindLabel(phone, l => l.text == "1st milestone: 5 drawings") != null, "wizard 'reach a milestone' draws the rest of it");
+            phone.Command("milestones clear");
+            yield return Wait(0.3f);
+            Check(phone.S("milestones") == string.Empty && FindLabel(phone, l => l.text == "1st milestone: 5 drawings") == null, "wizard 'forget milestones'");
+            Tap(phone, "btn: back", Check);
+            yield return Wait(0.3f);
+            phone.Set("milestones", string.Empty);
             // Screens stack: each tap pushes one on; going back takes them off again, last in first out.
             phone.Command("jump 04-home");
             yield return Until(() => phone.Board == "04-home", 3f);
@@ -1368,11 +1531,11 @@ namespace Pebble.Prototype
             yield return Wait(0.4f);
             Check(FindNamed(phone, "pebble: " + tossed) == null && FindNamed(phone, "pebble: " + firstId) != null, "the tossed drawing's pebble is gone from the garden");
 
-            // Closing and opening the app (a restart) keeps the cairn, the milestone goal and the timer; only "erase
+            // Closing and opening the app (a restart) keeps the cairn, the milestones and the timer; only "erase
             // everything" forgets them. The garden shared with Sam is forgotten, so a live demo invites Sam each time.
             phone.Set("has_garden", true);
             phone.Set("shared_ids", "kept-a,kept-b");
-            phone.Set("milestone_goal", "20");
+            phone.Set("milestones", "0:20");
             phone.Set("timer3", false);
             phone.Set("timer5", true);
             phone.Set("timer10", false);
@@ -1385,9 +1548,9 @@ namespace Pebble.Prototype
             phone.Command("restart");
             yield return Wait(0.4f);
             Check(!phone.B("has_garden") && phone.S("shared_ids") == string.Empty && !PlayerPrefs.HasKey(PebbleNode.KeptPrefix + "has_garden")
-                  && phone.S("milestone_goal") == "20"
+                  && phone.S("milestones") == "0:20"
                   && phone.B("timer5") && !phone.B("timer3") && phone.S("days") == seeded.Count.ToString() && PebbleNode.Stones().Count == seeded.Count,
-                $"closing and opening the app keeps the stones ({phone.S("days")} of {seeded.Count}), the milestone goal and the timer, and forgets the garden with Sam");
+                $"closing and opening the app keeps the stones ({phone.S("days")} of {seeded.Count}), the milestones and the timer, and forgets the garden with Sam");
             // Stones lost while the garden stayed (older builds cleared them at launch): each kept drawing gets its stone back.
             PlayerPrefs.SetString(PebbleNode.StonesKey, string.Empty);
             PlayerPrefs.Save();
@@ -1706,7 +1869,8 @@ namespace Pebble.Prototype
             return null;
         }
 
-        static int CairnStones(PebbleNode node) => FindCairn(node)?.contentContainer[0].childCount ?? -1;
+        static int CairnStones(PebbleNode node) =>
+            FindCairn(node)?.contentContainer[0].Children().Count(c => c.name != "milestone mark") ?? -1;
 
         static IEnumerator TickWhile(PebbleNode node, Func<bool> keep)
         {

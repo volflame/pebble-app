@@ -64,12 +64,12 @@ namespace Pebble.Prototype
         public const string StonesKey = "pebble.stones";
         /// <summary>
         /// Flow variables kept between launches, like the garden, the cairn and the nudge's settings, until "erase
-        /// everything": the timer length, the phone-prompt switch, the milestone goal, and the garden shared with Sam.
+        /// everything": the timer length, the phone-prompt switch and the milestones set.
         /// </summary>
-        public static readonly string[] KeptVars = { "timer3", "timer5", "timer10", "prompt_on_phone", "milestone_goal" };
+        public static readonly string[] KeptVars = { "timer3", "timer5", "timer10", "prompt_on_phone", "milestones" };
         /// <summary>The garden shared with Sam isn't kept, for live demos: each launch invites Sam afresh. Older builds kept
-        /// it under these names; they are cleared at launch.</summary>
-        static readonly string[] NoLongerKept = { "has_garden", "shared_ids" };
+        /// it (and the old cumulative milestone goal) under these names; they are cleared at launch.</summary>
+        static readonly string[] NoLongerKept = { "has_garden", "shared_ids", "milestone_goal" };
         public const string KeptPrefix = "pebble.kept.";
         public const string OldDaysKey = "pebble.days";
         /// <summary>Wizard: days to pretend have passed, so the cairn can grow in one session.</summary>
@@ -326,6 +326,18 @@ namespace Pebble.Prototype
                     PlayerPrefs.Save();
                     dirty = true;
                     break;
+                // Wizard: change how many drawings are on the cairn ("drawings add 5", "drawings remove 1"), reach a
+                // milestone now ("milestone reach"), or forget the milestones ("milestones clear").
+                case "drawings" when parts.Length > 2 && (parts[1] == "add" || parts[1] == "remove")
+                                     && int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var howMany):
+                    SetDrawings(Stones().Count + (parts[1] == "add" ? howMany : -howMany));
+                    break;
+                case "milestone" when parts.Length > 1 && parts[1] == "reach":
+                    PebbleHifi.WizardReachMilestone(this);
+                    break;
+                case "milestones" when parts.Length > 1 && parts[1] == "clear":
+                    Set("milestones", string.Empty);
+                    break;
                 case "day" when parts.Length > 1 && parts[1] == "next":
                     DayOffset++;
                     Debug.Log($"[pebble] pretending it's {Now:ddd d MMM} (new drawings are dated then).");
@@ -338,6 +350,7 @@ namespace Pebble.Prototype
                     DayOffset = 0;
                     ClearGarden();
                     Set("days", "0");
+                    Set("milestones", string.Empty);
                     Set("stone_new", false);
                     break;
                 case "erase" when parts.Length > 1 && parts[1] == "everything":
@@ -818,6 +831,22 @@ namespace Pebble.Prototype
             stones.Sort(StringComparer.Ordinal);
             PlayerPrefs.SetString(StonesKey, string.Join(",", stones));
             PlayerPrefs.Save();
+        }
+
+        /// <summary>Wizard: this many drawings on the cairn, adding stones (dated now) or taking the newest away. No stone
+        /// falls; milestones the drawings no longer reach the start of are dropped.</summary>
+        public void SetDrawings(int count)
+        {
+            var stones = Stones();
+            count = Mathf.Max(0, count);
+            var stamp = Now.ToString("s", CultureInfo.InvariantCulture);
+            while (stones.Count < count) stones.Add(stamp);
+            if (stones.Count > count) stones.RemoveRange(count, stones.Count - count);
+            PlayerPrefs.SetString(StonesKey, string.Join(",", stones));
+            PlayerPrefs.Save();
+            Set("stone_new", false);
+            Set("days", stones.Count.ToString());
+            PebbleHifi.TrimMilestones(this);
         }
 
         /// <summary>A drawing was finished (kept or tossed): it adds a stone to the cairn, any number a day.</summary>

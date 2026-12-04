@@ -17,6 +17,7 @@ namespace Pebble.Prototype
         readonly PebblePrototypePlayer player;
         public readonly VisualElement Root;
         readonly Label status;
+        readonly Label milestoneStatus;
         readonly Toggle shortTimers;
         readonly Toggle paired;
         readonly VisualElement hostRow;
@@ -138,6 +139,23 @@ namespace Pebble.Prototype
             scroll.Add(flow);
             scroll.Add(days);
 
+            // Milestones: how many drawings are on the cairn (to see the dashed lines at each milestone reached),
+            // reach a milestone now, or forget them all. Taking drawings away drops milestones they no longer reach.
+            scroll.Add(Section("milestones"));
+            milestoneStatus = new Label();
+            milestoneStatus.style.whiteSpace = WhiteSpace.Normal;
+            milestoneStatus.style.marginBottom = 4f;
+            scroll.Add(milestoneStatus);
+            var drawings = Row();
+            drawings.Add(new Button(() => Send("drawings remove 1")) { text = "−1 drawing" });
+            drawings.Add(new Button(() => Send("drawings add 1")) { text = "+1 drawing" });
+            drawings.Add(new Button(() => Send("drawings add 5")) { text = "+5 drawings" });
+            scroll.Add(drawings);
+            var reach = Row();
+            reach.Add(new Button(() => Send("milestone reach")) { text = "reach a milestone" });
+            reach.Add(new Button(() => Send("milestones clear")) { text = "forget milestones" });
+            scroll.Add(reach);
+
             shortTimers = new Toggle("short timers (3 min becomes 30 s)");
             shortTimers.RegisterValueChangedCallback(e => Send("set short_timers " + (e.newValue ? "true" : "false")));
             scroll.Add(shortTimers);
@@ -226,6 +244,7 @@ namespace Pebble.Prototype
             status.text = player.Describe(node) + (player.Role == PebbleRole.Slate ? string.Empty : $"\nprompts: {PebblePrompts.Status}");
             shortTimers.SetValueWithoutNotify(node.B("short_timers"));
             paired.SetValueWithoutNotify(node.B("paired"));
+            milestoneStatus.text = $"drawings: {node.S("days")} · milestones: {PebbleHifi.MilestoneSummary(node)}";
             hostRow.style.display = node.Mode == PebbleNode.Kind.Client && player.Role == PebbleRole.Slate ? DisplayStyle.Flex : DisplayStyle.None;
             nudge.style.display = player.Role == PebbleRole.Slate ? DisplayStyle.None : DisplayStyle.Flex;
         }
